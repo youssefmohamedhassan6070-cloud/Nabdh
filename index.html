@@ -1019,15 +1019,29 @@
         // ============================================================================
         // SESSION RESTORATION & REALTIME SYNC
         // ============================================================================
+        function isPharmacyRouteActive() {
+            return window.location.hash === '#pharmacy' || window.location.search.includes('partner=pharmacy');
+        }
+
         async function restoreActiveSession() {
+            if (isPharmacyRouteActive()) {
+                openPharmacyPortal();
+                return;
+            }
             try {
                 const sessionSnap = await safeGetDoc(getSessionDocRef());
+                if (isPharmacyRouteActive()) {
+                    openPharmacyPortal();
+                    return;
+                }
                 if (sessionSnap && sessionSnap.exists() && sessionSnap.data().activeAccountKey) {
                     subscribeToCloudAccount(sessionSnap.data().activeAccountKey);
                     return;
                 }
             } catch (err) {}
-            showAuthScreen();
+            if (!isPharmacyRouteActive()) {
+                showAuthScreen();
+            }
         }
 
         function subscribeToCloudAccount(accountKey) {
@@ -1043,10 +1057,12 @@
                 meds = Array.isArray(localAcc.meds) ? localAcc.meds : [];
                 doseLogs = localAcc.doseLogs && typeof localAcc.doseLogs === 'object' ? localAcc.doseLogs : {};
                 alarmTonePref = localAcc.alarmTonePref || 'voice';
-                if (!document.getElementById('authScreen').classList.contains('hidden')) {
-                    enterWorkspace();
-                } else {
-                    renderWorkspace();
+                if (!isPharmacyRouteActive()) {
+                    if (!document.getElementById('authScreen').classList.contains('hidden')) {
+                        enterWorkspace();
+                    } else {
+                        renderWorkspace();
+                    }
                 }
             }
 
@@ -1063,11 +1079,13 @@
                             doseLogs = data.doseLogs && typeof data.doseLogs === 'object' ? data.doseLogs : {};
                             alarmTonePref = data.alarmTonePref || 'voice';
 
-                            const wasAuthVisible = !document.getElementById('authScreen').classList.contains('hidden');
-                            if (wasAuthVisible) {
-                                enterWorkspace();
-                            } else {
-                                renderWorkspace();
+                            if (!isPharmacyRouteActive()) {
+                                const wasAuthVisible = !document.getElementById('authScreen').classList.contains('hidden');
+                                if (wasAuthVisible) {
+                                    enterWorkspace();
+                                } else {
+                                    renderWorkspace();
+                                }
                             }
                         } else {
                             const backupSnap = await safeGetDoc(getBackupAccountDocRef(accountKey));
@@ -1296,11 +1314,20 @@
         }
 
         function showAuthScreen() {
+            if (isPharmacyRouteActive()) {
+                openPharmacyPortal();
+                return;
+            }
+            document.getElementById('pharmacyPortalScreen').classList.add('hidden');
             document.getElementById('authScreen').classList.remove('hidden');
             document.getElementById('appWorkspace').classList.add('hidden');
         }
 
         function enterWorkspace() {
+            if (isPharmacyRouteActive()) {
+                openPharmacyPortal();
+                return;
+            }
             document.getElementById('authScreen').classList.add('hidden');
             document.getElementById('pharmacyPortalScreen').classList.add('hidden');
             document.getElementById('appWorkspace').classList.remove('hidden');
@@ -1313,7 +1340,7 @@
         // ============================================================================
         function setupPharmacyPortalRoute() {
             const checkPharmacyRoute = () => {
-                if (window.location.hash === '#pharmacy' || window.location.search.includes('partner=pharmacy')) {
+                if (isPharmacyRouteActive()) {
                     openPharmacyPortal();
                 }
             };
@@ -1328,12 +1355,12 @@
         }
 
         function exitPharmacyPortal() {
-            history.replaceState(null, '', window.location.pathname + window.location.search);
+            history.replaceState(null, '', window.location.pathname);
             document.getElementById('pharmacyPortalScreen').classList.add('hidden');
             if (currentUser) {
                 enterWorkspace();
             } else {
-                showAuthScreen();
+                restoreActiveSession();
             }
         }
 
