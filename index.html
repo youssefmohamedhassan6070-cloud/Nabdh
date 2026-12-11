@@ -410,8 +410,11 @@
                     <div class="soft-card rounded-3xl p-5 sm:p-6 space-y-4">
                         <div class="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <h3 class="font-display text-lg font-black text-slate-800">جدول جرعات اليوم</h3>
-                                <p class="text-xs font-semibold text-slate-500">اضغط على زر التأكيد فور تناول كل جرعة</p>
+                                <div class="flex items-center gap-2">
+                                    <h3 id="scheduleHeadingTitle" class="font-display text-lg font-black text-slate-800">جدول جرعات اليوم</h3>
+                                    <span id="scheduleDateBadge" class="px-2.5 py-0.5 rounded-full bg-mint-50 text-mint-700 border border-mint-200 text-[10px] font-extrabold">--</span>
+                                </div>
+                                <p id="scheduleSubTitle" class="text-xs font-semibold text-slate-500">اضغط على زر التأكيد فور تناول كل جرعة ليتم خصمها من المخزون تلقائياً</p>
                             </div>
                             <div class="flex items-center gap-1.5 bg-cream-100 p-1 rounded-2xl border border-slate-200/70">
                                 <button type="button" onclick="setDoseFilter('all')" data-filter="all" class="filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white text-mint-700 shadow-sm">الكل</button>
@@ -684,23 +687,27 @@
                     </div>
                 </div>
 
-                <!-- Smart Purchase & Box Calculator -->
+                <!-- Smart Purchase, Box & Course Days Calculator -->
                 <div class="p-3.5 rounded-2xl bg-skysoft-50/70 border border-skysoft-200 space-y-2.5">
                     <span class="text-xs font-black text-skysoft-900 flex items-center gap-1.5">
                         <i class="fa-solid fa-boxes-stacked text-skysoft-600"></i>
-                        <span>حاسبة الشراء والمخزون</span>
+                        <span>حاسبة الشراء والمخزون والمدة بالأيام</span>
                     </span>
-                    <div class="grid grid-cols-2 gap-2.5">
+                    <div class="grid grid-cols-3 gap-2">
                         <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">عدد العلب المشتراة</label>
-                            <input type="number" id="medBoxesBought" required min="1" placeholder="عدد العلب" oninput="updateStockDurationHint()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">عدد العلب</label>
+                            <input type="number" id="medBoxesBought" required min="1" placeholder="1" oninput="updateStockDurationHint()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">
                         </div>
                         <div>
-                            <label id="unitsPerBoxLabel" class="block text-[11px] font-bold text-slate-600 mb-1">الكمية في كل علبة</label>
-                            <input type="number" id="medUnitsPerBox" required min="1" placeholder="الكمية بالعلبة" oninput="updateStockDurationHint()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">
+                            <label id="unitsPerBoxLabel" class="block text-[11px] font-bold text-slate-600 mb-1">الكمية بالعلبة</label>
+                            <input type="number" id="medUnitsPerBox" required min="1" placeholder="20" oninput="updateStockDurationHint()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-600 mb-1">المدة (أيام)</label>
+                            <input type="number" id="medCourseDays" min="1" placeholder="تلقائي" oninput="syncStockFromCourseDays()" class="w-full px-3 py-2 rounded-xl bg-white border border-skysoft-200 text-xs font-extrabold text-skysoft-900">
                         </div>
                     </div>
-                    <p id="stockDurationHint" class="text-[11px] font-extrabold text-skysoft-700">أدخل عدد العلب والكمية لحساب مدة الكفاية</p>
+                    <p id="stockDurationHint" class="text-[11px] font-extrabold text-skysoft-700">أدخل عدد العلب والكمية لحساب مدة الكفاية بالأيام</p>
                 </div>
 
                 <!-- Schedule Times -->
@@ -918,6 +925,7 @@
         let nextScheduledDose = null;
         let activeAlarmDose = null;
         let activeScheduleIntervalHours = null;
+        let lastObservedDateKey = null;
         let snoozedAlarms = {};
         let triggeredAlarmKeys = new Set();
         let audioCtx = null;
@@ -1041,6 +1049,7 @@
             document.addEventListener('click', unlockAudioAndVoiceEngines, { once: true });
             document.addEventListener('touchstart', unlockAudioAndVoiceEngines, { once: true });
 
+            lastObservedDateKey = getTodayDateKey();
             startRealtimeDeviceClock();
             setupSecretAdminTrigger();
 
@@ -1283,6 +1292,7 @@
             meds = Array.isArray(userData.meds) ? userData.meds : [];
             doseLogs = userData.doseLogs && typeof userData.doseLogs === 'object' ? userData.doseLogs : {};
             alarmTonePref = userData.alarmTonePref || 'voice';
+            lastObservedDateKey = getTodayDateKey();
 
             document.getElementById('authScreen').classList.add('hidden');
             document.getElementById('pharmacyPortalScreen').classList.add('hidden');
@@ -1649,6 +1659,7 @@
         function startRealtimeDeviceClock() {
             const updateClock = () => {
                 const now = new Date();
+                const currentDayKey = getTodayDateKey();
                 const clockEl = document.getElementById('liveClockDisplay');
                 const dateEl = document.getElementById('headerDateDisplay');
                 if (clockEl) {
@@ -1657,6 +1668,17 @@
                 if (dateEl) {
                     dateEl.textContent = now.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
                 }
+
+                if (lastObservedDateKey && currentDayKey !== lastObservedDateKey) {
+                    lastObservedDateKey = currentDayKey;
+                    triggeredAlarmKeys.clear();
+                    snoozedAlarms = {};
+                    if (currentUser) {
+                        renderWorkspace();
+                        showToast('بدأ يوم جديد • تم تجهيز جدول جرعات اليوم الجديد', 'info');
+                    }
+                }
+
                 checkDueAlarms(now);
             };
             updateClock();
@@ -1734,19 +1756,44 @@
             renderTodaySchedule();
         }
 
+        function getMedRemainingUnits(med) {
+            if (typeof med.remainingUnits === 'number' && !Number.isNaN(med.remainingUnits)) {
+                return Math.max(0, Number(med.remainingUnits.toFixed(2)));
+            }
+            const boxes = parseInt(med.boxesBought, 10) || 0;
+            const perBox = parseInt(med.unitsPerBox, 10) || 0;
+            return Math.max(0, boxes * perBox);
+        }
+
+        function getMedDaysLeft(med) {
+            const doseAmt = parseFloat(med.doseAmount) || 1;
+            const timesCount = (med.times || []).length || 1;
+            const dailyUsage = doseAmt * timesCount;
+            if (dailyUsage <= 0) return 0;
+            return Math.floor(getMedRemainingUnits(med) / dailyUsage);
+        }
+
         function renderTodaySchedule() {
             const todayKey = getTodayDateKey();
             const todayTakenMap = doseLogs[todayKey] || {};
             const allDoses = [];
 
+            const dateBadgeEl = document.getElementById('scheduleDateBadge');
+            if (dateBadgeEl) {
+                dateBadgeEl.textContent = new Date().toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric', month: 'short' });
+            }
+
             meds.forEach(med => {
-                (med.times || []).forEach(time => {
+                const sortedTimes = [...(med.times || [])].sort();
+                sortedTimes.forEach(time => {
                     const doseId = `${med.id}_${time}`;
+                    const logEntry = todayTakenMap[doseId];
+                    const isTaken = !!(logEntry && (typeof logEntry === 'object' ? logEntry.taken : Boolean(logEntry)));
                     allDoses.push({
                         doseId,
                         med,
                         time,
-                        taken: !!todayTakenMap[doseId]
+                        taken: isTaken
                     });
                 });
             });
@@ -1777,14 +1824,15 @@
 
             if (nextScheduledDose) {
                 const doseUnit = getDoseUnitLabel(nextScheduledDose.med.formType);
+                const remUnits = getMedRemainingUnits(nextScheduledDose.med);
                 nextNameEl.textContent = nextScheduledDose.med.name;
-                nextDetailsEl.textContent = `${nextScheduledDose.med.doseAmount} ${doseUnit} • ${nextScheduledDose.med.instructions}`;
+                nextDetailsEl.textContent = `${nextScheduledDose.med.doseAmount} ${doseUnit} • ${nextScheduledDose.med.instructions} • متبقي ${remUnits} ${doseUnit}`;
                 nextTimeEl.textContent = formatTime12Ar(nextScheduledDose.time);
                 nextCountdownEl.textContent = nextScheduledDose.time < nowHHMM ? 'جرعة مستحقة الآن' : `موعد التنبيه القادم الساعة ${formatTime12Ar(nextScheduledDose.time)}`;
                 confirmNextBtn.classList.remove('hidden');
             } else {
                 nextNameEl.textContent = totalCount > 0 ? 'أحسنت! أتممت جميع جرعات اليوم' : 'لا توجد جرعات مجدولة';
-                nextDetailsEl.textContent = totalCount > 0 ? 'التزام ممتاز بجدولك العلاجي اليوم' : 'أضف أدويتك ليبدأ التنبيه في مواعيدها';
+                nextDetailsEl.textContent = totalCount > 0 ? 'غداً يبدأ جدول جرعاتك الجديدة بالكامل في مواعيدها' : 'أضف أدويتك ليبدأ التنبيه في مواعيدها';
                 nextTimeEl.textContent = '--:--';
                 nextCountdownEl.textContent = totalCount > 0 ? 'مكتمل بنسبة 100%' : 'في انتظار إضافة الأدوية';
                 confirmNextBtn.classList.add('hidden');
@@ -1807,24 +1855,28 @@
                 return;
             }
 
-            listEl.innerHTML = filtered.map(item => `
-                <div class="flex items-center justify-between gap-3 p-4 rounded-2xl border transition ${item.taken ? 'bg-mint-50/50 border-mint-200/70' : 'bg-white border-slate-200/80 hover:border-mint-400'}">
-                    <div class="flex items-center gap-3.5">
-                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-lg ${item.taken ? 'bg-mint-600 text-white' : 'bg-cream-100 text-mint-700'}">
-                            <i class="fa-solid ${item.taken ? 'fa-check' : 'fa-capsules'}"></i>
+            listEl.innerHTML = filtered.map(item => {
+                const remUnits = getMedRemainingUnits(item.med);
+                const doseUnit = getDoseUnitLabel(item.med.formType);
+                return `
+                    <div class="flex items-center justify-between gap-3 p-4 rounded-2xl border transition ${item.taken ? 'bg-mint-50/50 border-mint-200/70' : 'bg-white border-slate-200/80 hover:border-mint-400'}">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-lg ${item.taken ? 'bg-mint-600 text-white' : 'bg-cream-100 text-mint-700'}">
+                                <i class="fa-solid ${item.taken ? 'fa-check' : 'fa-capsules'}"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-display font-black text-sm sm:text-base ${item.taken ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(item.med.name)}</h4>
+                                <p class="text-[11px] font-bold text-slate-500">
+                                    <span class="text-mint-700 font-extrabold" dir="ltr">${formatTime12Ar(item.time)}</span> • ${item.med.doseAmount} ${escapeHtml(doseUnit)} (${escapeHtml(item.med.instructions)}) • <span class="${remUnits <= 0 ? 'text-rose-600' : 'text-skysoft-700'}">المتبقي: ${remUnits} ${escapeHtml(doseUnit)}</span>
+                                </p>
+                            </div>
                         </div>
-                        <div>
-                            <h4 class="font-display font-black text-sm sm:text-base ${item.taken ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(item.med.name)}</h4>
-                            <p class="text-[11px] font-bold text-slate-500">
-                                <span class="text-mint-700 font-extrabold" dir="ltr">${formatTime12Ar(item.time)}</span> • ${item.med.doseAmount} ${escapeHtml(getDoseUnitLabel(item.med.formType))} (${escapeHtml(item.med.instructions)})
-                            </p>
-                        </div>
+                        <button type="button" onclick="toggleDoseRecord('${item.med.id}', '${item.time}')" class="px-4 py-2 rounded-xl font-extrabold text-xs transition ${item.taken ? 'bg-white text-mint-700 border border-mint-200' : 'bg-mint-600 hover:bg-mint-700 text-white shadow-sm'}">
+                            ${item.taken ? 'تم الأخذ ✓' : 'تأكيد'}
+                        </button>
                     </div>
-                    <button type="button" onclick="toggleDoseRecord('${item.med.id}', '${item.time}')" class="px-4 py-2 rounded-xl font-extrabold text-xs transition ${item.taken ? 'bg-white text-mint-700 border border-mint-200' : 'bg-mint-600 hover:bg-mint-700 text-white shadow-sm'}">
-                        ${item.taken ? 'تم الأخذ ✓' : 'تأكيد'}
-                    </button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
         async function confirmNextDoseNow() {
@@ -1834,17 +1886,47 @@
 
         async function toggleDoseRecord(medId, time) {
             const todayKey = getTodayDateKey();
-            if (!doseLogs[todayKey]) doseLogs[todayKey] = {};
+            if (!doseLogs[todayKey] || typeof doseLogs[todayKey] !== 'object') {
+                doseLogs[todayKey] = {};
+            }
             const doseId = `${medId}_${time}`;
             const med = meds.find(m => m.id === medId);
+            const currentEntry = doseLogs[todayKey][doseId];
+            const isCurrentlyTaken = !!(currentEntry && (typeof currentEntry === 'object' ? currentEntry.taken : Boolean(currentEntry)));
+            const doseAmt = med ? (parseFloat(med.doseAmount) || 1) : 1;
+            const unitLabel = med ? getDoseUnitLabel(med.formType) : 'جرعة';
 
-            if (doseLogs[todayKey][doseId]) {
+            if (isCurrentlyTaken) {
+                const deductedAmt = (typeof currentEntry === 'object' && typeof currentEntry.deductedAmount === 'number')
+                    ? currentEntry.deductedAmount
+                    : doseAmt;
                 delete doseLogs[todayKey][doseId];
-                if (med) med.remainingUnits = (med.remainingUnits || 0) + (med.doseAmount || 1);
+                if (med) {
+                    const prevRem = getMedRemainingUnits(med);
+                    med.remainingUnits = Number((prevRem + deductedAmt).toFixed(2));
+                }
+                showToast(`تم إلغاء تأكيد الجرعة وإرجاع ${deductedAmt} ${unitLabel} للمخزون`, 'info');
             } else {
-                doseLogs[todayKey][doseId] = new Date().toISOString();
-                if (med) med.remainingUnits = Math.max(0, (med.remainingUnits || 0) - (med.doseAmount || 1));
-                showToast(`تم تسجيل أخذ جرعة ${med ? med.name : 'الدواء'}`, 'success');
+                const prevRem = med ? getMedRemainingUnits(med) : 0;
+                const actualDeducted = Math.min(prevRem, doseAmt);
+                doseLogs[todayKey][doseId] = {
+                    taken: true,
+                    takenAt: new Date().toISOString(),
+                    deductedAmount: actualDeducted
+                };
+                if (med) {
+                    med.remainingUnits = Number(Math.max(0, prevRem - doseAmt).toFixed(2));
+                    const daysLeft = getMedDaysLeft(med);
+                    if (med.remainingUnits === 0) {
+                        showToast(`تم تأكيد الجرعة — نفد مخزون ${med.name}، يرجى إعادة الشراء`, 'error');
+                    } else if (daysLeft <= 2) {
+                        showToast(`تم خصم ${doseAmt} ${unitLabel} • مخزون ${med.name} يكفي لـ ${daysLeft} يوم فقط`, 'info');
+                    } else {
+                        showToast(`تم تأكيد أخذ ${doseAmt} ${unitLabel} من ${med.name} (المتبقي: ${med.remainingUnits} ${unitLabel})`, 'success');
+                    }
+                } else {
+                    showToast('تم تسجيل أخذ الجرعة بنجاح', 'success');
+                }
             }
 
             renderWorkspace();
@@ -1868,9 +1950,9 @@
             }
 
             grid.innerHTML = meds.map(med => {
-                const dailyUsage = (med.doseAmount || 1) * ((med.times || []).length || 1);
-                const daysLeft = dailyUsage > 0 ? Math.floor((med.remainingUnits || 0) / dailyUsage) : 0;
-                const lowStock = daysLeft <= 3;
+                const remUnits = getMedRemainingUnits(med);
+                const daysLeft = getMedDaysLeft(med);
+                const lowStock = daysLeft <= 3 || remUnits <= 0;
 
                 return `
                     <div class="soft-card rounded-3xl p-5 space-y-3 border ${lowStock ? 'border-coral-300' : 'border-mint-500/15'}">
@@ -1894,8 +1976,8 @@
                         </div>
 
                         <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span class="font-bold text-slate-500">المتبقي: <strong class="text-slate-800">${med.remainingUnits || 0}</strong> ${escapeHtml(getDoseUnitLabel(med.formType))}</span>
-                            <span class="font-extrabold ${lowStock ? 'text-coral-600' : 'text-mint-700'}">يكفي ${daysLeft} يوم</span>
+                            <span class="font-bold text-slate-500">المتبقي: <strong class="text-slate-800">${remUnits}</strong> ${escapeHtml(getDoseUnitLabel(med.formType))}</span>
+                            <span class="font-extrabold ${lowStock ? 'text-coral-600' : 'text-mint-700'}">${remUnits <= 0 ? 'نفد المخزون' : `يكفي ${daysLeft} يوم`}</span>
                         </div>
                     </div>
                 `;
@@ -1919,7 +2001,7 @@
                 document.getElementById('medDoseAmount').value = med.doseAmount;
                 document.getElementById('medInstructions').value = med.instructions;
                 document.getElementById('medBoxesBought').value = med.boxesBought || 1;
-                document.getElementById('medUnitsPerBox').value = med.unitsPerBox || med.remainingUnits || 10;
+                document.getElementById('medUnitsPerBox').value = med.unitsPerBox || getMedRemainingUnits(med) || 10;
 
                 const medTimes = Array.isArray(med.times) && med.times.length > 0 ? med.times : ['08:00'];
                 activeScheduleIntervalHours = med.intervalHours || detectIntervalFromTimes(medTimes);
@@ -1929,6 +2011,7 @@
                 title.textContent = 'إضافة دواء جديد';
                 document.getElementById('medForm').reset();
                 document.getElementById('editMedId').value = '';
+                document.getElementById('medCourseDays').value = '';
                 activeScheduleIntervalHours = null;
                 addTimeSlotInput('08:00', true);
                 updateScheduleSyncHint();
@@ -2019,7 +2102,6 @@
                     }
                 }
             } else {
-                // If user manually edits a later slot, update the interval step between slot 0 and slot 1
                 const m0 = parseHHMMToMinutes(inputs[0].value);
                 const m1 = parseHHMMToMinutes(inputs[1].value);
                 if (m0 !== null && m1 !== null) {
@@ -2095,7 +2177,22 @@
             updateStockDurationHint();
         }
 
-        function updateStockDurationHint() {
+        function syncStockFromCourseDays() {
+            const courseDays = parseInt(document.getElementById('medCourseDays').value, 10) || 0;
+            const doseAmt = parseFloat(document.getElementById('medDoseAmount').value) || 0;
+            const slotCount = document.querySelectorAll('.med-time-input').length || 1;
+            const perBoxInput = document.getElementById('medUnitsPerBox');
+            const boxesInput = document.getElementById('medBoxesBought');
+
+            if (courseDays > 0 && doseAmt > 0) {
+                const neededUnits = Math.ceil(courseDays * doseAmt * slotCount);
+                const currentBoxes = Math.max(1, parseInt(boxesInput.value, 10) || 1);
+                perBoxInput.value = Math.max(1, Math.ceil(neededUnits / currentBoxes));
+            }
+            updateStockDurationHint(true);
+        }
+
+        function updateStockDurationHint(fromDaysInput = false) {
             const formType = document.getElementById('medFormType').value;
             const doseUnit = getDoseUnitLabel(formType);
             const boxes = parseInt(document.getElementById('medBoxesBought').value, 10) || 0;
@@ -2105,16 +2202,21 @@
             const hint = document.getElementById('stockDurationHint');
             const doseHint = document.getElementById('doseUnitLabelHint');
             const perBoxLabel = document.getElementById('unitsPerBoxLabel');
+            const daysInput = document.getElementById('medCourseDays');
 
             if (doseHint) doseHint.textContent = `(${doseUnit})`;
-            if (perBoxLabel) perBoxLabel.textContent = formType === 'شراب' ? 'سعة كل زجاجة (مل)' : 'الكمية في كل علبة';
+            if (perBoxLabel) perBoxLabel.textContent = formType === 'شراب' ? 'سعة العلبة (مل)' : 'الكمية بالعلبة';
 
             if (boxes > 0 && perBox > 0 && doseAmt > 0) {
                 const totalUnits = boxes * perBox;
-                const days = Math.floor(totalUnits / (doseAmt * slotCount));
-                hint.textContent = `إجمالي المخزون: ${totalUnits} ${doseUnit} • يكفي لمدة ${days} يوم تقريباً`;
+                const dailyTotal = doseAmt * slotCount;
+                const days = Math.floor(totalUnits / dailyTotal);
+                if (!fromDaysInput && daysInput && document.activeElement !== daysInput) {
+                    daysInput.value = days > 0 ? days : '';
+                }
+                hint.textContent = `إجمالي الكمية: ${totalUnits} ${doseUnit} (${slotCount} جرعات/يوم) • يكفي لمدة ${days} يوم`;
             } else {
-                hint.textContent = 'أدخل عدد العلب والكمية لحساب مدة الكفاية';
+                hint.textContent = 'أدخل عدد العلب والكمية لحساب مدة الكفاية بالأيام';
             }
         }
 
@@ -2143,15 +2245,21 @@
             if (editId) {
                 const idx = meds.findIndex(m => m.id === editId);
                 if (idx !== -1) {
+                    const prevMed = meds[idx];
+                    const prevTotal = (prevMed.boxesBought || 1) * (prevMed.unitsPerBox || 1);
+                    const prevRem = getMedRemainingUnits(prevMed);
+                    const alreadyConsumed = Math.max(0, prevTotal - prevRem);
+                    const nextRemaining = Math.max(0, Number((totalUnits - alreadyConsumed).toFixed(2)));
+
                     meds[idx] = {
-                        ...meds[idx],
+                        ...prevMed,
                         name,
                         formType,
                         doseAmount,
                         instructions,
                         boxesBought,
                         unitsPerBox,
-                        remainingUnits: totalUnits,
+                        remainingUnits: nextRemaining,
                         intervalHours: computedInterval,
                         times
                     };
@@ -2276,7 +2384,8 @@
                 const d = new Date();
                 d.setDate(d.getDate() - i);
                 const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                const taken = Object.keys(doseLogs[key] || {}).length;
+                const dayMap = doseLogs[key] || {};
+                const taken = Object.values(dayMap).filter(entry => entry && (typeof entry === 'object' ? entry.taken : Boolean(entry))).length;
                 const pct = totalDailyDoses > 0 ? Math.min(100, Math.round((taken / totalDailyDoses) * 100)) : 0;
 
                 html += `
@@ -2497,7 +2606,8 @@
                 (med.times || []).forEach(time => {
                     const doseId = `${med.id}_${time}`;
                     const alarmUniqueKey = `${todayKey}_${doseId}`;
-                    const alreadyTaken = !!(doseLogs[todayKey] && doseLogs[todayKey][doseId]);
+                    const logEntry = doseLogs[todayKey] && doseLogs[todayKey][doseId];
+                    const alreadyTaken = !!(logEntry && (typeof logEntry === 'object' ? logEntry.taken : Boolean(logEntry)));
                     if (alreadyTaken) return;
 
                     const snoozeUntil = snoozedAlarms[alarmUniqueKey];
@@ -2682,7 +2792,9 @@
             const totalMeds = adminCachedAccounts.reduce((sum, u) => sum + ((u.meds || []).length), 0);
             const totalDosesLogged = adminCachedAccounts.reduce((sum, u) => {
                 const logs = u.doseLogs || {};
-                return sum + Object.values(logs).reduce((s, dayMap) => s + Object.keys(dayMap || {}).length, 0);
+                return sum + Object.values(logs).reduce((s, dayMap) => {
+                    return s + Object.values(dayMap || {}).filter(entry => entry && (typeof entry === 'object' ? entry.taken : Boolean(entry))).length;
+                }, 0);
             }, 0);
             const totalPharmacies = adminCachedPharmacies.length;
 
@@ -2872,6 +2984,7 @@
             closeMedModal,
             addTimeSlotInput,
             applyQuickSchedule,
+            syncStockFromCourseDays,
             updateStockDurationHint,
             handleSaveMed,
             deleteMed,
