@@ -669,7 +669,7 @@
 
                 <div class="grid grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-extrabold text-slate-700 mb-1">مقدار الجرعة الواحدة</label>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">مقدار الجرعة الواحدة <span id="doseUnitLabelHint" class="text-mint-700"></span></label>
                         <input type="number" id="medDoseAmount" required min="0.25" step="0.25" placeholder="1" oninput="updateStockDurationHint()" class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 text-sm font-bold">
                     </div>
                     <div>
@@ -696,7 +696,7 @@
                             <input type="number" id="medBoxesBought" required min="1" placeholder="عدد العلب" oninput="updateStockDurationHint()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">
                         </div>
                         <div>
-                            <label class="block text-[11px] font-bold text-slate-600 mb-1">الكمية في كل علبة</label>
+                            <label id="unitsPerBoxLabel" class="block text-[11px] font-bold text-slate-600 mb-1">الكمية في كل علبة</label>
                             <input type="number" id="medUnitsPerBox" required min="1" placeholder="الكمية بالعلبة" oninput="updateStockDurationHint()" class="w-full px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">
                         </div>
                     </div>
@@ -705,14 +705,17 @@
 
                 <!-- Schedule Times -->
                 <div class="space-y-2">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <label class="text-xs font-extrabold text-slate-700">مواعيد الجرعات اليومية <span class="text-coral-600">*</span></label>
                         <div class="flex gap-1">
-                            <button type="button" onclick="applyQuickSchedule(1)" class="px-2 py-1 rounded-lg bg-cream-100 text-[10px] font-extrabold text-slate-700">مرة</button>
-                            <button type="button" onclick="applyQuickSchedule(2)" class="px-2 py-1 rounded-lg bg-cream-100 text-[10px] font-extrabold text-slate-700">كل 12س</button>
-                            <button type="button" onclick="applyQuickSchedule(3)" class="px-2 py-1 rounded-lg bg-cream-100 text-[10px] font-extrabold text-slate-700">كل 8س</button>
+                            <button type="button" onclick="applyQuickSchedule(1)" class="px-2 py-1 rounded-lg bg-cream-100 hover:bg-mint-100 text-[10px] font-extrabold text-slate-700 transition">مرة</button>
+                            <button type="button" onclick="applyQuickSchedule(2)" class="px-2 py-1 rounded-lg bg-cream-100 hover:bg-mint-100 text-[10px] font-extrabold text-slate-700 transition">كل 12س</button>
+                            <button type="button" onclick="applyQuickSchedule(3)" class="px-2 py-1 rounded-lg bg-cream-100 hover:bg-mint-100 text-[10px] font-extrabold text-slate-700 transition">كل 8س</button>
                         </div>
                     </div>
+                    <p id="scheduleSyncHint" class="text-[11px] font-bold text-mint-700 bg-mint-50/80 px-3 py-1.5 rounded-xl border border-mint-200/70">
+                        تعديل الموعد الأول يحدّث باقي المواعيد تلقائياً حسب الفارق الزمني
+                    </p>
                     <div id="timeSlotsContainer" class="space-y-2"></div>
                     <button type="button" onclick="addTimeSlotInput('')" class="text-xs font-extrabold text-mint-700 hover:underline flex items-center gap-1">
                         <i class="fa-solid fa-plus-circle"></i>
@@ -914,12 +917,14 @@
         let currentDoseFilter = 'all';
         let nextScheduledDose = null;
         let activeAlarmDose = null;
+        let activeScheduleIntervalHours = null;
         let snoozedAlarms = {};
         let triggeredAlarmKeys = new Set();
         let audioCtx = null;
         let alarmRepeatInterval = null;
         let currentSpeechAudio = null;
         let voiceUnlocked = false;
+        const ttsAudioCache = new Map();
 
         // Unlock Web Audio & Speech Synthesis on first user tap/click
         function unlockAudioAndVoiceEngines() {
@@ -1620,6 +1625,10 @@
         // ============================================================================
         // DEVICE CLOCK, PERMISSIONS & WORKSPACE RENDERING
         // ============================================================================
+        function getDoseUnitLabel(formType) {
+            return formType === 'شراب' ? 'مل' : (formType || 'جرعة');
+        }
+
         function getTodayDateKey() {
             const d = new Date();
             const y = d.getFullYear();
@@ -1767,8 +1776,9 @@
             const confirmNextBtn = document.getElementById('confirmNextDoseBtn');
 
             if (nextScheduledDose) {
+                const doseUnit = getDoseUnitLabel(nextScheduledDose.med.formType);
                 nextNameEl.textContent = nextScheduledDose.med.name;
-                nextDetailsEl.textContent = `${nextScheduledDose.med.doseAmount} ${nextScheduledDose.med.formType} • ${nextScheduledDose.med.instructions}`;
+                nextDetailsEl.textContent = `${nextScheduledDose.med.doseAmount} ${doseUnit} • ${nextScheduledDose.med.instructions}`;
                 nextTimeEl.textContent = formatTime12Ar(nextScheduledDose.time);
                 nextCountdownEl.textContent = nextScheduledDose.time < nowHHMM ? 'جرعة مستحقة الآن' : `موعد التنبيه القادم الساعة ${formatTime12Ar(nextScheduledDose.time)}`;
                 confirmNextBtn.classList.remove('hidden');
@@ -1806,7 +1816,7 @@
                         <div>
                             <h4 class="font-display font-black text-sm sm:text-base ${item.taken ? 'line-through text-slate-400' : 'text-slate-800'}">${escapeHtml(item.med.name)}</h4>
                             <p class="text-[11px] font-bold text-slate-500">
-                                <span class="text-mint-700 font-extrabold" dir="ltr">${formatTime12Ar(item.time)}</span> • ${item.med.doseAmount} ${escapeHtml(item.med.formType)} (${escapeHtml(item.med.instructions)})
+                                <span class="text-mint-700 font-extrabold" dir="ltr">${formatTime12Ar(item.time)}</span> • ${item.med.doseAmount} ${escapeHtml(getDoseUnitLabel(item.med.formType))} (${escapeHtml(item.med.instructions)})
                             </p>
                         </div>
                     </div>
@@ -1884,7 +1894,7 @@
                         </div>
 
                         <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span class="font-bold text-slate-500">المتبقي: <strong class="text-slate-800">${med.remainingUnits || 0}</strong> ${escapeHtml(med.formType)}</span>
+                            <span class="font-bold text-slate-500">المتبقي: <strong class="text-slate-800">${med.remainingUnits || 0}</strong> ${escapeHtml(getDoseUnitLabel(med.formType))}</span>
                             <span class="font-extrabold ${lowStock ? 'text-coral-600' : 'text-mint-700'}">يكفي ${daysLeft} يوم</span>
                         </div>
                     </div>
@@ -1895,6 +1905,7 @@
         function openMedModal(medId = null) {
             const modal = document.getElementById('medModal');
             const title = document.getElementById('medModalTitle');
+            const formTypeSelect = document.getElementById('medFormType');
             const slotsContainer = document.getElementById('timeSlotsContainer');
             slotsContainer.innerHTML = '';
 
@@ -1904,62 +1915,204 @@
                 title.textContent = 'تعديل بيانات الدواء';
                 document.getElementById('editMedId').value = med.id;
                 document.getElementById('medName').value = med.name;
-                document.getElementById('medFormType').value = med.formType;
+                formTypeSelect.value = med.formType;
                 document.getElementById('medDoseAmount').value = med.doseAmount;
                 document.getElementById('medInstructions').value = med.instructions;
                 document.getElementById('medBoxesBought').value = med.boxesBought || 1;
                 document.getElementById('medUnitsPerBox').value = med.unitsPerBox || med.remainingUnits || 10;
-                (med.times || ['09:00']).forEach(t => addTimeSlotInput(t));
+
+                const medTimes = Array.isArray(med.times) && med.times.length > 0 ? med.times : ['08:00'];
+                activeScheduleIntervalHours = med.intervalHours || detectIntervalFromTimes(medTimes);
+                medTimes.forEach((t, idx) => addTimeSlotInput(t, idx === 0));
+                updateScheduleSyncHint();
             } else {
                 title.textContent = 'إضافة دواء جديد';
                 document.getElementById('medForm').reset();
                 document.getElementById('editMedId').value = '';
-                addTimeSlotInput('');
+                activeScheduleIntervalHours = null;
+                addTimeSlotInput('08:00', true);
+                updateScheduleSyncHint();
             }
+            formTypeSelect.onchange = () => updateStockDurationHint();
             updateStockDurationHint();
             modal.classList.remove('hidden');
         }
 
         function closeMedModal() {
+            activeScheduleIntervalHours = null;
             document.getElementById('medModal').classList.add('hidden');
         }
 
-        function addTimeSlotInput(defaultTime = '') {
+        function parseHHMMToMinutes(hhmm) {
+            if (!hhmm || !hhmm.includes(':')) return null;
+            const [h, m] = hhmm.split(':').map(Number);
+            if (Number.isNaN(h) || Number.isNaN(m)) return null;
+            return (h * 60) + m;
+        }
+
+        function formatMinutesToHHMM(totalMinutes) {
+            const normalized = ((totalMinutes % 1440) + 1440) % 1440;
+            const h = Math.floor(normalized / 60);
+            const m = normalized % 60;
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+        }
+
+        function detectIntervalFromTimes(times) {
+            if (!Array.isArray(times) || times.length < 2) return null;
+            const m0 = parseHHMMToMinutes(times[0]);
+            const m1 = parseHHMMToMinutes(times[1]);
+            if (m0 === null || m1 === null) return null;
+            let diffMins = m1 - m0;
+            if (diffMins <= 0) diffMins += 1440;
+            const hours = Math.round(diffMins / 60);
+            return hours > 0 ? hours : null;
+        }
+
+        function updateScheduleSyncHint() {
+            const hintEl = document.getElementById('scheduleSyncHint');
+            if (!hintEl) return;
+            const count = document.querySelectorAll('.med-time-input').length;
+            if (activeScheduleIntervalHours && count > 1) {
+                hintEl.textContent = `مزامنة نشطة (كل ${activeScheduleIntervalHours} ساعات): تعديل الموعد الأول يحدّث باقي المواعيد تلقائياً`;
+            } else if (count > 1) {
+                hintEl.textContent = 'تعديل الموعد الأول يحدّث باقي المواعيد بنفس الفارق الزمني';
+            } else {
+                hintEl.textContent = 'اختر "مرة" أو "كل 12س" أو "كل 8س" أو أضف مواعيد يدوياً';
+            }
+        }
+
+        function refreshTimeSlotBadges() {
+            const inputs = Array.from(document.querySelectorAll('.med-time-input'));
+            inputs.forEach((inp, idx) => {
+                const badge = inp.parentElement.querySelector('.slot-index-badge');
+                if (badge) {
+                    badge.textContent = idx === 0 ? 'الأول' : `جرعة ${idx + 1}`;
+                }
+            });
+        }
+
+        function syncSubsequentSlotsFromFirst(changedIndex) {
+            const inputs = Array.from(document.querySelectorAll('.med-time-input'));
+            if (inputs.length <= 1) {
+                updateStockDurationHint();
+                updateScheduleSyncHint();
+                return;
+            }
+
+            if (changedIndex === 0) {
+                const firstMins = parseHHMMToMinutes(inputs[0].value);
+                if (firstMins !== null) {
+                    let stepMins = activeScheduleIntervalHours ? activeScheduleIntervalHours * 60 : null;
+                    if (!stepMins) {
+                        const secondMins = parseHHMMToMinutes(inputs[1].value);
+                        if (secondMins !== null) {
+                            let diff = secondMins - firstMins;
+                            if (diff <= 0) diff += 1440;
+                            stepMins = diff;
+                        } else {
+                            stepMins = Math.floor(1440 / inputs.length);
+                        }
+                    }
+
+                    for (let i = 1; i < inputs.length; i++) {
+                        inputs[i].value = formatMinutesToHHMM(firstMins + (stepMins * i));
+                    }
+                }
+            } else {
+                // If user manually edits a later slot, update the interval step between slot 0 and slot 1
+                const m0 = parseHHMMToMinutes(inputs[0].value);
+                const m1 = parseHHMMToMinutes(inputs[1].value);
+                if (m0 !== null && m1 !== null) {
+                    let diff = m1 - m0;
+                    if (diff <= 0) diff += 1440;
+                    activeScheduleIntervalHours = Math.max(1, Math.round(diff / 60));
+                }
+            }
+
+            updateScheduleSyncHint();
+            updateStockDurationHint();
+        }
+
+        function addTimeSlotInput(defaultTime = '', isFirst = false) {
             const container = document.getElementById('timeSlotsContainer');
+            const currentCount = container.querySelectorAll('.med-time-input').length;
+            const markAsFirst = isFirst || currentCount === 0;
             const row = document.createElement('div');
             row.className = 'flex items-center gap-2';
             row.innerHTML = `
-                <input type="time" required value="${defaultTime}" oninput="updateStockDurationHint()" class="med-time-input flex-1 px-3.5 py-2 rounded-xl bg-cream-50 border border-slate-200 text-xs font-extrabold" dir="ltr">
-                <button type="button" onclick="this.parentElement.remove(); updateStockDurationHint();" class="w-8 h-8 rounded-xl bg-rose-50 text-rose-500 flex items-center justify-center text-xs">
+                <span class="slot-index-badge px-2 py-1 rounded-lg text-[10px] font-extrabold ${markAsFirst ? 'bg-mint-100 text-mint-800' : 'bg-slate-100 text-slate-600'} shrink-0">${markAsFirst ? 'الأول' : `جرعة ${currentCount + 1}`}</span>
+                <input type="time" required value="${defaultTime}" class="med-time-input flex-1 px-3.5 py-2 rounded-xl bg-cream-50 border border-slate-200 focus:border-mint-500 text-xs font-extrabold" dir="ltr">
+                <button type="button" class="remove-slot-btn w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-500 flex items-center justify-center text-xs shrink-0">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
             `;
+
+            const inputEl = row.querySelector('.med-time-input');
+            const removeBtn = row.querySelector('.remove-slot-btn');
+
+            inputEl.addEventListener('change', () => {
+                const allInputs = Array.from(container.querySelectorAll('.med-time-input'));
+                const idx = allInputs.indexOf(inputEl);
+                syncSubsequentSlotsFromFirst(idx);
+            });
+
+            removeBtn.addEventListener('click', () => {
+                row.remove();
+                refreshTimeSlotBadges();
+                updateScheduleSyncHint();
+                updateStockDurationHint();
+            });
+
             container.appendChild(row);
+            refreshTimeSlotBadges();
+            updateScheduleSyncHint();
             updateStockDurationHint();
         }
 
         function applyQuickSchedule(timesPerDay) {
             const container = document.getElementById('timeSlotsContainer');
+            const firstExistingInput = container.querySelector('.med-time-input');
+            const baseTimeStr = (firstExistingInput && firstExistingInput.value) ? firstExistingInput.value : '08:00';
+            const baseMins = parseHHMMToMinutes(baseTimeStr) ?? (8 * 60);
+
             container.innerHTML = '';
-            const presets = {
-                1: ['09:00'],
-                2: ['09:00', '21:00'],
-                3: ['08:00', '16:00', '23:59']
-            };
-            (presets[timesPerDay] || ['09:00']).forEach(t => addTimeSlotInput(t));
+
+            if (timesPerDay === 1) {
+                activeScheduleIntervalHours = 24;
+                addTimeSlotInput(formatMinutesToHHMM(baseMins), true);
+            } else if (timesPerDay === 2) {
+                activeScheduleIntervalHours = 12;
+                addTimeSlotInput(formatMinutesToHHMM(baseMins), true);
+                addTimeSlotInput(formatMinutesToHHMM(baseMins + (12 * 60)), false);
+            } else if (timesPerDay === 3) {
+                activeScheduleIntervalHours = 8;
+                addTimeSlotInput(formatMinutesToHHMM(baseMins), true);
+                addTimeSlotInput(formatMinutesToHHMM(baseMins + (8 * 60)), false);
+                addTimeSlotInput(formatMinutesToHHMM(baseMins + (16 * 60)), false);
+            }
+
+            updateScheduleSyncHint();
+            updateStockDurationHint();
         }
 
         function updateStockDurationHint() {
+            const formType = document.getElementById('medFormType').value;
+            const doseUnit = getDoseUnitLabel(formType);
             const boxes = parseInt(document.getElementById('medBoxesBought').value, 10) || 0;
             const perBox = parseInt(document.getElementById('medUnitsPerBox').value, 10) || 0;
             const doseAmt = parseFloat(document.getElementById('medDoseAmount').value) || 0;
             const slotCount = document.querySelectorAll('.med-time-input').length || 1;
             const hint = document.getElementById('stockDurationHint');
+            const doseHint = document.getElementById('doseUnitLabelHint');
+            const perBoxLabel = document.getElementById('unitsPerBoxLabel');
+
+            if (doseHint) doseHint.textContent = `(${doseUnit})`;
+            if (perBoxLabel) perBoxLabel.textContent = formType === 'شراب' ? 'سعة كل زجاجة (مل)' : 'الكمية في كل علبة';
 
             if (boxes > 0 && perBox > 0 && doseAmt > 0) {
                 const totalUnits = boxes * perBox;
                 const days = Math.floor(totalUnits / (doseAmt * slotCount));
-                hint.textContent = `إجمالي المخزون: ${totalUnits} وحدة • يكفي لمدة ${days} يوم تقريباً`;
+                hint.textContent = `إجمالي المخزون: ${totalUnits} ${doseUnit} • يكفي لمدة ${days} يوم تقريباً`;
             } else {
                 hint.textContent = 'أدخل عدد العلب والكمية لحساب مدة الكفاية';
             }
@@ -1985,6 +2138,7 @@
             }
 
             const totalUnits = boxesBought * unitsPerBox;
+            const computedInterval = activeScheduleIntervalHours || detectIntervalFromTimes(times);
 
             if (editId) {
                 const idx = meds.findIndex(m => m.id === editId);
@@ -1998,6 +2152,7 @@
                         boxesBought,
                         unitsPerBox,
                         remainingUnits: totalUnits,
+                        intervalHours: computedInterval,
                         times
                     };
                 }
@@ -2011,6 +2166,7 @@
                     boxesBought,
                     unitsPerBox,
                     remainingUnits: totalUnits,
+                    intervalHours: computedInterval,
                     times
                 });
             }
@@ -2153,15 +2309,17 @@
         }
 
         function buildArabicVoicePhrase(med) {
-            const patientName = currentUser ? currentUser.name.split(' ')[0] : '';
-            if (med) {
-                return `يا ${patientName}، حان الآن موعد دواء ${med.name}، الجرعة ${med.doseAmount} ${med.formType}، ${med.instructions}`;
+            const patientName = currentUser && currentUser.name ? currentUser.name.split(' ')[0] : '';
+            const targetMed = med || meds[0];
+            if (targetMed) {
+                const whoPrefix = patientName ? `يا ${patientName}، ` : '';
+                const unitLabel = getDoseUnitLabel(targetMed.formType);
+                const instrLabel = targetMed.instructions ? `، ${targetMed.instructions}` : '';
+                return `${whoPrefix}حان الآن موعد دواء ${targetMed.name}، الجرعة ${targetMed.doseAmount} ${unitLabel}${instrLabel}`;
             }
-            const firstMed = meds[0];
-            if (firstMed) {
-                return `يا ${patientName}، حان الآن موعد دواء ${firstMed.name}، الجرعة ${firstMed.doseAmount} ${firstMed.formType}، ${firstMed.instructions}`;
-            }
-            return `يا ${patientName}، هذا تنبيه صوتي من تطبيق نَبْض للتذكير بمواعيد أدويتك`;
+            return patientName
+                ? `يا ${patientName}، هذا تنبيه صوتي من تطبيق نَبْض للتذكير بموعد الجرعة`
+                : `هذا تنبيه صوتي من تطبيق نَبْض للتذكير بموعد الجرعة`;
         }
 
         function playBellChime(tone = 'voice') {
@@ -2173,38 +2331,160 @@
                 osc.type = tone === 'urgent' ? 'sawtooth' : 'sine';
                 osc.frequency.setValueAtTime(tone === 'urgent' ? 880 : 587.33, audioCtx.currentTime);
                 osc.frequency.exponentialRampToValueAtTime(tone === 'urgent' ? 660 : 880, audioCtx.currentTime + 0.35);
-                gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
-                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.6);
+                gain.gain.setValueAtTime(0.22, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.55);
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
                 osc.start();
-                osc.stop(audioCtx.currentTime + 0.62);
+                osc.stop(audioCtx.currentTime + 0.58);
             } catch (e) {}
         }
 
-        function speakArabicReminder(phrase) {
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function pcmToWavBlob(pcm16Array, sampleRate = 24000) {
+            const numChannels = 1;
+            const bitsPerSample = 16;
+            const byteRate = sampleRate * numChannels * (bitsPerSample / 8);
+            const blockAlign = numChannels * (bitsPerSample / 8);
+            const dataSize = pcm16Array.length * 2;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            const writeStr = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+
+            writeStr(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeStr(8, 'WAVE');
+            writeStr(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, bitsPerSample, true);
+            writeStr(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16Array.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16Array[i], true);
+            }
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        async function playGeminiArabicTts(phrase) {
+            try {
+                if (ttsAudioCache.has(phrase)) {
+                    const cachedUrl = ttsAudioCache.get(phrase);
+                    if (currentSpeechAudio) {
+                        currentSpeechAudio.pause();
+                        currentSpeechAudio.currentTime = 0;
+                    }
+                    currentSpeechAudio = new Audio(cachedUrl);
+                    await currentSpeechAudio.play();
+                    return true;
+                }
+
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{
+                        parts: [{ text: `انطق بوضوح وهدوء باللغة العربية: ${phrase}` }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: "Kore" }
+                            }
+                        }
+                    }
+                };
+
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (!response.ok) return false;
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+                if (!audioData) return false;
+
+                const rateMatch = mimeType.match(/rate=(\d+)/);
+                const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                const pcmBuffer = base64ToArrayBuffer(audioData);
+                const pcm16 = new Int16Array(pcmBuffer);
+                const wavBlob = pcmToWavBlob(pcm16, sampleRate);
+                const audioUrl = URL.createObjectURL(wavBlob);
+                ttsAudioCache.set(phrase, audioUrl);
+
+                if (currentSpeechAudio) {
+                    currentSpeechAudio.pause();
+                    currentSpeechAudio.currentTime = 0;
+                }
+                currentSpeechAudio = new Audio(audioUrl);
+                await currentSpeechAudio.play();
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function speakWithBrowserSpeech(phrase) {
+            if (!('speechSynthesis' in window)) return false;
+            try {
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(phrase);
+                utter.lang = 'ar-SA';
+                utter.rate = 0.92;
+                utter.pitch = 1.0;
+                const voices = window.speechSynthesis.getVoices();
+                const arVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar'));
+                if (arVoice) utter.voice = arVoice;
+                window.speechSynthesis.speak(utter);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function speakArabicReminder(phrase) {
             playBellChime(alarmTonePref);
             if (alarmTonePref !== 'voice') return;
 
-            if ('speechSynthesis' in window) {
-                try {
-                    window.speechSynthesis.cancel();
-                    const utter = new SpeechSynthesisUtterance(phrase);
-                    utter.lang = 'ar-SA';
-                    utter.rate = 0.95;
-                    const voices = window.speechSynthesis.getVoices();
-                    const arVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ar'));
-                    if (arVoice) utter.voice = arVoice;
-                    window.speechSynthesis.speak(utter);
-                } catch (e) {}
+            const playedCloudVoice = await playGeminiArabicTts(phrase);
+            if (!playedCloudVoice) {
+                speakWithBrowserSpeech(phrase);
             }
         }
 
         function testVoiceReminderPreview() {
             unlockAudioAndVoiceEngines();
+            const prevTone = alarmTonePref;
+            alarmTonePref = 'voice';
             const phrase = buildArabicVoicePhrase(null);
-            speakArabicReminder(phrase);
-            showToast('جاري تشغيل المناداة الصوتية...', 'info');
+            speakArabicReminder(phrase).finally(() => {
+                alarmTonePref = prevTone;
+            });
+            showToast('جاري نطق الجرعة صوتياً...', 'info');
         }
 
         function checkDueAlarms(now) {
@@ -2236,8 +2516,9 @@
         function triggerLiveAlarm(med, time) {
             activeAlarmDose = { med, time };
             const patientName = currentUser ? currentUser.name.split(' ')[0] : '';
+            const doseUnit = getDoseUnitLabel(med.formType);
             document.getElementById('alarmMedName').textContent = med.name;
-            document.getElementById('alarmMedDetails').textContent = `يا ${patientName} • ${med.doseAmount} ${med.formType} (${med.instructions})`;
+            document.getElementById('alarmMedDetails').textContent = `يا ${patientName} • ${med.doseAmount} ${doseUnit} (${med.instructions})`;
             document.getElementById('alarmOverlay').classList.remove('hidden');
 
             const phrase = buildArabicVoicePhrase(med);
@@ -2246,7 +2527,7 @@
             if ('Notification' in window && Notification.permission === 'granted') {
                 try {
                     new Notification(`يا ${patientName} • حان موعد ${med.name}`, {
-                        body: `الجرعة: ${med.doseAmount} ${med.formType} (${med.instructions})`
+                        body: `الجرعة: ${med.doseAmount} ${doseUnit} (${med.instructions})`
                     });
                 } catch (e) {}
             }
@@ -2261,6 +2542,13 @@
             if (alarmRepeatInterval) {
                 clearInterval(alarmRepeatInterval);
                 alarmRepeatInterval = null;
+            }
+            if (currentSpeechAudio) {
+                try {
+                    currentSpeechAudio.pause();
+                    currentSpeechAudio.currentTime = 0;
+                } catch (e) {}
+                currentSpeechAudio = null;
             }
             if ('speechSynthesis' in window) {
                 try { window.speechSynthesis.cancel(); } catch (e) {}
