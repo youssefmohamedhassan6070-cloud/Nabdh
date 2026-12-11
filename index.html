@@ -216,6 +216,18 @@
                     </div>
                 </div>
 
+                <!-- Optional Pharmacy Partner Code -->
+                <div class="p-3.5 rounded-2xl bg-mint-50/70 border border-mint-200/80 space-y-1.5">
+                    <label class="flex items-center justify-between text-xs font-extrabold text-mint-900">
+                        <span class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-house-chimney-medical text-mint-600"></i>
+                            <span>كود الصيدلية الراعية (اختياري)</span>
+                        </span>
+                        <span class="text-[10px] font-bold text-mint-700 bg-white px-2 py-0.5 rounded-full border border-mint-200">ميزة إضافية</span>
+                    </label>
+                    <input type="text" id="signupPharmacyCode" placeholder="أدخل كود الصيدلية إن وجد (مثال: PH-4821)" class="w-full px-3.5 py-2 rounded-xl bg-white border border-mint-200 focus:border-mint-500 outline-none text-xs font-black uppercase tracking-wider" dir="ltr">
+                </div>
+
                 <button type="submit" id="signupSubmitBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-coral-500 to-orange-500 hover:from-coral-600 hover:to-orange-600 text-white font-extrabold text-sm shadow-lg shadow-coral-500/25 transition active:scale-[0.99]">
                     إنشاء حسابي والبدء الآن
                 </button>
@@ -234,6 +246,29 @@
 
     <!-- ==================== MAIN APPLICATION WORKSPACE ==================== -->
     <div id="appWorkspace" class="hidden min-h-screen pb-24 lg:pb-8">
+        <!-- Sponsored Pharmacy Top Ribbon (Shown automatically if user registered with a Pharmacy Code) -->
+        <div id="sponsoredPharmacyBanner" class="hidden bg-gradient-to-l from-teal-900 via-mint-800 to-emerald-900 text-white px-4 sm:px-6 py-2 border-b border-mint-500/30">
+            <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <img id="sponsoredPharmacyLogo" src="" alt="" class="hidden w-8 h-8 rounded-xl object-cover bg-white p-0.5 border border-white/30 shadow-sm">
+                    <div id="sponsoredPharmacyDefaultIcon" class="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-mint-200 text-sm">
+                        <i class="fa-solid fa-mortar-pestle"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[10px] font-bold text-mint-200">برعاية صيدلية</span>
+                            <span id="sponsoredPharmacyName" class="font-display font-black text-xs sm:text-sm text-white">--</span>
+                        </div>
+                        <p id="sponsoredPharmacySub" class="text-[10px] text-mint-100/90 font-semibold hidden sm:block">متابعة دوائية معتمدة لخدمتك</p>
+                    </div>
+                </div>
+                <a id="sponsoredPharmacyCallBtn" href="#" class="hidden px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-extrabold text-[11px] flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-phone-volume text-mint-200"></i>
+                    <span>تواصل مع الصيدلية</span>
+                </a>
+            </div>
+        </div>
+
         <!-- Top Header Bar with Real Device Clock -->
         <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-md border-b border-mint-500/10 px-4 sm:px-6 py-3">
             <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
@@ -535,10 +570,23 @@
                     </div>
 
                     <div class="soft-card rounded-3xl p-6 space-y-4">
-                        <h3 class="font-display text-lg font-black text-slate-800">إعدادات المنبه ونغمة التنبيه</h3>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <button type="button" onclick="saveAlarmTonePreference('gentle')" data-tone="gentle" class="tone-btn p-4 rounded-2xl border-2 border-mint-600 bg-mint-50 text-right space-y-1">
-                                <span class="font-extrabold text-sm text-mint-800 block">نغمة هادئة</span>
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-display text-lg font-black text-slate-800">إعدادات المنبه والمساعد الصوتي الناطق</h3>
+                                <p class="text-xs font-semibold text-slate-500">اختر أسلوب التنبيه وسيقوم التطبيق بنطق اسمك واسم الدواء عند حلول الموعد</p>
+                            </div>
+                            <button type="button" onclick="testVoiceReminderPreview()" class="px-3.5 py-2 rounded-xl bg-mint-50 hover:bg-mint-100 text-mint-700 border border-mint-200 font-extrabold text-xs flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-volume-high"></i>
+                                <span>تجربة النطق الصوتي الآن</span>
+                            </button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            <button type="button" onclick="saveAlarmTonePreference('voice')" data-tone="voice" class="tone-btn p-4 rounded-2xl border-2 border-mint-600 bg-mint-50 text-right space-y-1">
+                                <span class="font-extrabold text-sm text-mint-800 block">مناداة صوتية + جرس</span>
+                                <span class="text-[11px] text-slate-500 font-semibold">ينادي باسمك ويقرأ اسم الدواء والجرعة</span>
+                            </button>
+                            <button type="button" onclick="saveAlarmTonePreference('gentle')" data-tone="gentle" class="tone-btn p-4 rounded-2xl border border-slate-200 bg-white text-right space-y-1">
+                                <span class="font-extrabold text-sm text-slate-800 block">نغمة هادئة</span>
                                 <span class="text-[11px] text-slate-500 font-semibold">رنين طبي ناعم ومتدرج</span>
                             </button>
                             <button type="button" onclick="saveAlarmTonePreference('chime')" data-tone="chime" class="tone-btn p-4 rounded-2xl border border-slate-200 bg-white text-right space-y-1">
@@ -705,6 +753,117 @@
     <!-- ==================== TOAST NOTIFICATION ==================== -->
     <div id="toastContainer" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[92%] max-w-sm"></div>
 
+    <!-- ==================== STANDALONE PHARMACY PARTNER PORTAL (#pharmacy) ==================== -->
+    <div id="pharmacyPortalScreen" class="hidden min-h-screen flex flex-col items-center justify-center p-4 sm:p-6">
+        <div class="w-full max-w-xl soft-card rounded-[2rem] p-6 sm:p-8 space-y-6 border-2 border-mint-500/20">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-mint-600 to-emerald-600 text-white flex items-center justify-center text-xl shadow-lg shadow-mint-500/25">
+                        <i class="fa-solid fa-mortar-pestle"></i>
+                    </div>
+                    <div>
+                        <span class="px-2.5 py-0.5 rounded-full bg-mint-50 text-mint-700 text-[10px] font-extrabold">بوابة شركاء الصيدليات</span>
+                        <h1 class="font-display text-xl sm:text-2xl font-black text-slate-800 mt-0.5">نَبْض للصيدليات</h1>
+                    </div>
+                </div>
+                <button type="button" onclick="exitPharmacyPortal()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs">
+                    تطبيق المرضى
+                </button>
+            </div>
+
+            <!-- Pharmacy Tabs: New Request vs Check Status/Code -->
+            <div class="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-cream-100 border border-slate-200/70">
+                <button type="button" id="pharmTabRegisterBtn" onclick="switchPharmacyTab('register')" class="py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-mint-700 shadow-sm">
+                    تسجيل صيدلية جديدة
+                </button>
+                <button type="button" id="pharmTabStatusBtn" onclick="switchPharmacyTab('status')" class="py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800">
+                    متابعة الطلب واستلام الكود
+                </button>
+            </div>
+
+            <!-- TAB 1: PHARMACY REGISTRATION FORM -->
+            <form id="pharmacyRegisterForm" onsubmit="handlePharmacySubmit(event)" class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">اسم الصيدلية <span class="text-coral-600">*</span></label>
+                        <input type="text" id="pharmNameInput" required placeholder="مثال: صيدلية الشفاء الحديثة" class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">رقم هاتف الصيدلية <span class="text-coral-600">*</span></label>
+                        <input type="tel" id="pharmPhoneInput" required placeholder="010xxxxxxxx" class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-sm font-bold" dir="ltr">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">اسم الصيدلي المسؤول <span class="text-coral-600">*</span></label>
+                        <input type="text" id="pharmOwnerInput" required placeholder="د. أحمد محمود" class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-sm font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">العنوان / المنطقة <span class="text-coral-600">*</span></label>
+                        <input type="text" id="pharmAddressInput" required placeholder="المدينة / الشارع الرئيسي" class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-sm font-bold">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-700 mb-1">عدد العملاء المستهدف تحميلهم للتطبيق <span class="text-coral-600">*</span></label>
+                        <select id="pharmTargetUsersInput" required class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-xs font-extrabold">
+                            <option value="100">حتى 100 مريض شهرياً</option>
+                            <option value="500" selected>من 100 إلى 500 مريض</option>
+                            <option value="1000">من 500 إلى 1,000 مريض</option>
+                            <option value="5000">أكثر من 1,000 مريض (سلسلة صيدليات)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-extrabold text-slate-500 mb-1">شعار الصيدلية / اللوجو (اختياري)</label>
+                        <input type="file" id="pharmLogoFileInput" accept="image/*" onchange="previewPharmacyLogo(event)" class="w-full text-xs text-slate-500 file:ml-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-mint-50 file:text-mint-700 hover:file:bg-mint-100">
+                    </div>
+                </div>
+
+                <!-- Optional Logo Preview -->
+                <div id="pharmLogoPreviewBox" class="hidden flex items-center gap-3 p-3 rounded-2xl bg-cream-50 border border-slate-200">
+                    <img id="pharmLogoPreviewImg" src="" alt="Logo Preview" class="w-12 h-12 rounded-xl object-cover border border-slate-200 bg-white">
+                    <div class="flex-1">
+                        <span class="text-xs font-extrabold text-slate-700 block">تم إرفاق شعار الصيدلية بنجاح</span>
+                        <span class="text-[11px] text-slate-400">سيظهر أعلى التطبيق لعملائك عند إدخال الكود</span>
+                    </div>
+                    <button type="button" onclick="clearPharmacyLogo()" class="text-xs font-bold text-rose-500 hover:underline">إزالة</button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-500 mb-1">ملاحظات إضافية للإدارة (اختياري)</label>
+                    <input type="text" id="pharmNotesInput" placeholder="أي تفاصيل أو استفسارات إضافية..." class="w-full px-3.5 py-2.5 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-xs font-semibold">
+                </div>
+
+                <button type="submit" id="pharmSubmitBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-mint-600 to-teal-500 hover:from-mint-700 hover:to-teal-600 text-white font-extrabold text-sm shadow-lg shadow-mint-500/25 transition active:scale-[0.99]">
+                    إرسال طلب الانضمام والمراجعة
+                </button>
+            </form>
+
+            <!-- TAB 2: CHECK STATUS & RETRIEVE GENERATED CODE -->
+            <div id="pharmacyStatusView" class="hidden space-y-4">
+                <form onsubmit="checkPharmacyStatusByPhone(event)" class="flex gap-2">
+                    <input type="tel" id="pharmLookupPhoneInput" required placeholder="أدخل رقم هاتف الصيدلية المسجل..." class="flex-1 px-4 py-3 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 outline-none text-sm font-bold" dir="ltr">
+                    <button type="submit" class="px-5 py-3 rounded-2xl bg-mint-600 hover:bg-mint-700 text-white font-extrabold text-xs shadow-md">
+                        استعلام
+                    </button>
+                </form>
+
+                <div id="pharmacyStatusResultCard" class="hidden p-5 rounded-3xl bg-cream-50 border border-slate-200 space-y-3 text-center">
+                    <!-- Dynamic Status Content -->
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-100 text-center">
+                <a href="https://ycreations.vercel.app/" target="_blank" rel="noopener noreferrer" class="group inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-gradient-to-l from-mint-50 via-white to-coral-50 border border-slate-200/80 hover:border-mint-400 shadow-sm transition-all">
+                    <span class="w-5 h-5 rounded-full bg-gradient-to-br from-mint-600 to-teal-500 text-white flex items-center justify-center text-[10px] font-black">Y</span>
+                    <span class="text-[11px] font-bold text-slate-500">Powered by <span class="font-display font-black bg-gradient-to-l from-mint-700 to-teal-600 bg-clip-text text-transparent">Y Creation</span></span>
+                </a>
+            </div>
+        </div>
+    </div>
+
     <!-- ==================== CLOUD DATABASE & APPLICATION JAVASCRIPT ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
@@ -715,7 +874,9 @@
             setDoc,
             getDocs,
             onSnapshot,
-            collection
+            collection,
+            query,
+            where
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ============================================================================
@@ -735,46 +896,78 @@
         const app = initializeApp(firebaseConfig);
         const db = getFirestore(app);
 
+        // Fallback memory store if Firestore rules block writes in preview/unconfigured mode
+        const fallbackMemoryAccounts = new Map();
+        const fallbackMemoryPharmacies = new Map();
+        let firestoreReachable = true;
+
         let activeSessionAccountId = null;
         let unsubscribeProfileDoc = null;
         let adminCachedAccounts = [];
-
-        function getOrCreateDeviceSessionId() {
-            const key = 'nabdh_device_session_id';
-            let id = null;
-            try {
-                id = sessionStorage.getItem(key);
-                if (!id) {
-                    id = 'dev_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
-                    sessionStorage.setItem(key, id);
-                }
-            } catch (e) {
-                id = 'dev_fallback_' + Date.now();
-            }
-            return id;
-        }
-
-        const deviceSessionId = getOrCreateDeviceSessionId();
-
-        // ============================================================================
-        // APPLICATION STATE
-        // ============================================================================
+        let adminCachedPharmacies = [];
+        let uploadedPharmacyLogoDataUrl = '';
         let currentUser = null;
         let meds = [];
         let doseLogs = {};
+        let alarmTonePref = 'voice';
         let currentDoseFilter = 'all';
-        let alarmTonePref = 'gentle';
         let nextScheduledDose = null;
         let activeAlarmDose = null;
         let snoozedAlarms = {};
         let triggeredAlarmKeys = new Set();
         let audioCtx = null;
+        let alarmRepeatInterval = null;
+        let currentSpeechAudio = null;
+        let voiceUnlocked = false;
 
-        // ============================================================================
-        // FIRESTORE COLLECTION & DOCUMENT HELPERS
-        // ============================================================================
-        function sanitizeAccountKey(raw) {
-            return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+        // Unlock Web Audio & Speech Synthesis on first user tap/click
+        function unlockAudioAndVoiceEngines() {
+            if (voiceUnlocked) return;
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                if ('speechSynthesis' in window) {
+                    const silentUtter = new SpeechSynthesisUtterance('');
+                    silentUtter.volume = 0;
+                    window.speechSynthesis.speak(silentUtter);
+                }
+                voiceUnlocked = true;
+            } catch (e) {}
+        }
+
+        // Device Fingerprint ID for Session Persistence in Firestore
+        function getDeviceFingerprint() {
+            const raw = [
+                navigator.userAgent || '',
+                navigator.language || '',
+                screen.width + 'x' + screen.height,
+                Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+            ].join('|');
+            let hash = 0;
+            for (let i = 0; i < raw.length; i++) {
+                hash = ((hash << 5) - hash) + raw.charCodeAt(i);
+                hash |= 0;
+            }
+            return 'dev_' + Math.abs(hash).toString(36);
+        }
+
+        const deviceFingerprintId = getDeviceFingerprint();
+
+        // Direct Top-Level Firestore Collections (Visible immediately in Firebase Console)
+        function sanitizeAccountKey(accountId) {
+            return String(accountId || '').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
+        }
+
+        function getSessionDocRef() {
+            return doc(db, 'nabdh_sessions', deviceFingerprintId);
+        }
+
+        function getPublicAccountsCollectionRef() {
+            return collection(db, 'nabdh_accounts');
         }
 
         function getPublicAccountDocRef(accountKey) {
@@ -785,42 +978,55 @@
             return doc(db, 'nabdh_backups', accountKey);
         }
 
-        function getPrivateSessionDocRef(sessionId) {
-            return doc(db, 'nabdh_sessions', sessionId);
+        function getPharmaciesCollectionRef() {
+            return collection(db, 'nabdh_pharmacies');
         }
 
-        function getPublicAccountsCollectionRef() {
-            return collection(db, 'nabdh_accounts');
+        function getPharmacyDocRef(pharmacyKey) {
+            return doc(db, 'nabdh_pharmacies', pharmacyKey);
         }
 
-        function showAuthScreen() {
-            currentUser = null;
-            meds = [];
-            doseLogs = {};
-            activeSessionAccountId = null;
-            if (unsubscribeProfileDoc) {
-                unsubscribeProfileDoc();
-                unsubscribeProfileDoc = null;
+        // Timeout-safe Firestore Helpers
+        function withTimeout(promise, ms = 4500) {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error('FIRESTORE_TIMEOUT')), ms))
+            ]);
+        }
+
+        async function safeGetDoc(ref) {
+            try {
+                const snap = await withTimeout(getDoc(ref), 4500);
+                firestoreReachable = true;
+                return snap;
+            } catch (err) {
+                firestoreReachable = false;
+                return null;
             }
-            document.getElementById('appWorkspace').classList.add('hidden');
-            document.getElementById('authScreen').classList.remove('hidden');
         }
 
-        function enterWorkspace() {
-            document.getElementById('authScreen').classList.add('hidden');
-            document.getElementById('appWorkspace').classList.remove('hidden');
-            renderWorkspace();
-            checkAndPromptPermissions();
+        async function safeSetDoc(ref, data, options = { merge: true }) {
+            try {
+                await withTimeout(setDoc(ref, data, options), 4500);
+                firestoreReachable = true;
+                return true;
+            } catch (err) {
+                firestoreReachable = false;
+                return false;
+            }
         }
 
+        // ============================================================================
+        // SESSION RESTORATION & REALTIME SYNC
+        // ============================================================================
         async function restoreActiveSession() {
             try {
-                const sessionSnap = await getDoc(getPrivateSessionDocRef(deviceSessionId));
-                if (sessionSnap.exists() && sessionSnap.data().accountKey) {
-                    subscribeToCloudAccount(sessionSnap.data().accountKey);
+                const sessionSnap = await safeGetDoc(getSessionDocRef());
+                if (sessionSnap && sessionSnap.exists() && sessionSnap.data().activeAccountKey) {
+                    subscribeToCloudAccount(sessionSnap.data().activeAccountKey);
                     return;
                 }
-            } catch (e) {}
+            } catch (err) {}
             showAuthScreen();
         }
 
@@ -831,70 +1037,75 @@
             }
             activeSessionAccountId = accountKey;
 
-            unsubscribeProfileDoc = onSnapshot(
-                getPublicAccountDocRef(accountKey),
-                async (docSnap) => {
-                    if (docSnap.exists()) {
-                        const data = docSnap.data();
-                        currentUser = data;
-                        meds = Array.isArray(data.meds) ? data.meds : [];
-                        doseLogs = data.doseLogs && typeof data.doseLogs === 'object' ? data.doseLogs : {};
-                        alarmTonePref = data.alarmTonePref || 'gentle';
-
-                        const wasAuthVisible = !document.getElementById('authScreen').classList.contains('hidden');
-                        if (wasAuthVisible) {
-                            enterWorkspace();
-                        } else {
-                            renderWorkspace();
-                        }
-                    } else {
-                        try {
-                            const backupSnap = await getDoc(getBackupAccountDocRef(accountKey));
-                            if (backupSnap.exists()) {
-                                const backupData = backupSnap.data();
-                                await setDoc(getPublicAccountDocRef(accountKey), backupData);
-                            } else {
-                                showAuthScreen();
-                            }
-                        } catch (e) {
-                            showAuthScreen();
-                        }
-                    }
-                },
-                (err) => {
-                    showToast('تعذر الاتصال بقاعدة البيانات: ' + err.message, 'error');
+            const localAcc = fallbackMemoryAccounts.get(accountKey);
+            if (localAcc) {
+                currentUser = localAcc;
+                meds = Array.isArray(localAcc.meds) ? localAcc.meds : [];
+                doseLogs = localAcc.doseLogs && typeof localAcc.doseLogs === 'object' ? localAcc.doseLogs : {};
+                alarmTonePref = localAcc.alarmTonePref || 'voice';
+                if (!document.getElementById('authScreen').classList.contains('hidden')) {
+                    enterWorkspace();
+                } else {
+                    renderWorkspace();
                 }
-            );
-        }
+            }
 
-        async function syncAccountToCloud(accountPayload) {
-            if (!accountPayload || !accountPayload.accountKey) return;
-            const key = accountPayload.accountKey;
-            const enriched = {
-                ...accountPayload,
-                updatedAt: new Date().toISOString()
-            };
-            await setDoc(getPublicAccountDocRef(key), enriched, { merge: true });
-            await setDoc(getBackupAccountDocRef(key), {
-                ...enriched,
-                backupAt: new Date().toISOString()
-            }, { merge: true });
+            try {
+                unsubscribeProfileDoc = onSnapshot(
+                    getPublicAccountDocRef(accountKey),
+                    async (docSnap) => {
+                        firestoreReachable = true;
+                        if (docSnap.exists()) {
+                            const data = docSnap.data();
+                            fallbackMemoryAccounts.set(accountKey, data);
+                            currentUser = data;
+                            meds = Array.isArray(data.meds) ? data.meds : [];
+                            doseLogs = data.doseLogs && typeof data.doseLogs === 'object' ? data.doseLogs : {};
+                            alarmTonePref = data.alarmTonePref || 'voice';
+
+                            const wasAuthVisible = !document.getElementById('authScreen').classList.contains('hidden');
+                            if (wasAuthVisible) {
+                                enterWorkspace();
+                            } else {
+                                renderWorkspace();
+                            }
+                        } else {
+                            const backupSnap = await safeGetDoc(getBackupAccountDocRef(accountKey));
+                            if (backupSnap && backupSnap.exists()) {
+                                const restored = backupSnap.data();
+                                await safeSetDoc(getPublicAccountDocRef(accountKey), restored);
+                            }
+                        }
+                    },
+                    () => {
+                        firestoreReachable = false;
+                    }
+                );
+            } catch (err) {
+                firestoreReachable = false;
+            }
         }
 
         async function saveUserMedData() {
             if (!currentUser || !activeSessionAccountId) return;
-            currentUser.meds = meds;
-            currentUser.doseLogs = doseLogs;
-            currentUser.alarmTonePref = alarmTonePref;
-            try {
-                await syncAccountToCloud(currentUser);
-            } catch (err) {
-                showToast('تعذر حفظ التعديلات سحابياً: ' + err.message, 'error');
-            }
+            const payload = {
+                ...currentUser,
+                meds,
+                doseLogs,
+                alarmTonePref,
+                updatedAt: new Date().toISOString()
+            };
+            currentUser = payload;
+            fallbackMemoryAccounts.set(activeSessionAccountId, payload);
+
+            await Promise.all([
+                safeSetDoc(getPublicAccountDocRef(activeSessionAccountId), payload, { merge: true }),
+                safeSetDoc(getBackupAccountDocRef(activeSessionAccountId), payload, { merge: true })
+            ]);
         }
 
         // ============================================================================
-        // AUTHENTICATION HANDLERS (LOGIN / SIGNUP / LOGOUT)
+        // AUTHENTICATION HANDLERS (LOGIN & SIGNUP)
         // ============================================================================
         function switchAuthTab(tab) {
             const loginForm = document.getElementById('loginForm');
@@ -929,58 +1140,12 @@
             }
         }
 
-        async function handleLogin(e) {
-            e.preventDefault();
-            const rawId = document.getElementById('loginId').value.trim();
-            const pass = document.getElementById('loginPass').value;
-            const accountKey = sanitizeAccountKey(rawId);
-
-            if (!accountKey || !pass) return;
-
-            const btn = document.getElementById('loginSubmitBtn');
-            btn.disabled = true;
-            btn.textContent = 'جاري التحقق والدخول...';
-
-            try {
-                let snap = await getDoc(getPublicAccountDocRef(accountKey));
-                if (!snap.exists()) {
-                    snap = await getDoc(getBackupAccountDocRef(accountKey));
-                }
-
-                if (!snap.exists()) {
-                    showToast('الحساب غير موجود، يرجى إنشاء حساب جديد أولاً', 'error');
-                    btn.disabled = false;
-                    btn.textContent = 'دخول لحسابي الآن';
-                    return;
-                }
-
-                const accountData = snap.data();
-                if (accountData.password !== pass) {
-                    showToast('كلمة المرور غير صحيحة', 'error');
-                    btn.disabled = false;
-                    btn.textContent = 'دخول لحسابي الآن';
-                    return;
-                }
-
-                await setDoc(getPrivateSessionDocRef(deviceSessionId), {
-                    accountKey,
-                    loggedInAt: new Date().toISOString()
-                });
-
-                showToast('أهلاً بعودتك يا ' + accountData.name + ' 💚', 'success');
-                subscribeToCloudAccount(accountKey);
-            } catch (err) {
-                showToast('خطأ في الاتصال بـ Firestore: ' + err.message, 'error');
-            } finally {
-                btn.disabled = false;
-                btn.textContent = 'دخول لحسابي الآن';
-            }
-        }
-
         async function handleSignup(e) {
             e.preventDefault();
+            const submitBtn = document.getElementById('signupSubmitBtn');
             const name = document.getElementById('signupName').value.trim();
             const rawId = document.getElementById('signupId').value.trim();
+            const accountKey = sanitizeAccountKey(rawId);
             const password = document.getElementById('signupPass').value;
             const weight = parseFloat(document.getElementById('signupWeight').value);
             const height = parseFloat(document.getElementById('signupHeight').value);
@@ -988,158 +1153,398 @@
             const bloodType = document.getElementById('signupBlood').value;
             const extraChronic = document.getElementById('signupExtraChronic').value.trim();
             const allergies = document.getElementById('signupAllergies').value.trim();
+            const rawPharmacyCode = (document.getElementById('signupPharmacyCode')?.value || '').trim().toUpperCase();
 
             const selectedChronic = Array.from(document.querySelectorAll('#signupChronicContainer .chronic-chip.active'))
                 .map(b => b.getAttribute('data-val'));
 
-            if (extraChronic && !selectedChronic.includes(extraChronic)) {
-                selectedChronic.push(extraChronic);
-            }
+            if (extraChronic) selectedChronic.push(extraChronic);
 
-            if (selectedChronic.length === 0) {
-                showToast('يرجى تحديد الحالة الصحية أو اختيار "لا يوجد"', 'error');
+            if (!name || !rawId || !password || isNaN(weight) || isNaN(height) || selectedChronic.length === 0) {
+                showToast('يرجى استكمال جميع الحقول الإلزامية واختيار الحالة الصحية', 'error');
                 return;
             }
 
-            const accountKey = sanitizeAccountKey(rawId);
-            const btn = document.getElementById('signupSubmitBtn');
-            btn.disabled = true;
-            btn.textContent = 'جاري إنشاء الحساب السحابي...';
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'جاري إنشاء الحساب...';
 
             try {
-                const existingSnap = await getDoc(getPublicAccountDocRef(accountKey));
-                if (existingSnap.exists()) {
-                    showToast('هذا الهاتف أو البريد مسجل بالفعل، قم بتسجيل الدخول', 'error');
-                    btn.disabled = false;
-                    btn.textContent = 'إنشاء حسابي والبدء الآن';
+                let existingData = fallbackMemoryAccounts.get(accountKey) || null;
+                if (!existingData) {
+                    const existingSnap = await safeGetDoc(getPublicAccountDocRef(accountKey));
+                    if (existingSnap && existingSnap.exists()) {
+                        existingData = existingSnap.data();
+                    }
+                }
+
+                if (existingData) {
+                    showToast('هذا الهاتف أو البريد مسجل بالفعل، يمكنك تسجيل الدخول مباشرة', 'error');
+                    switchAuthTab('login');
+                    document.getElementById('loginId').value = rawId;
                     return;
                 }
 
-                const newAccount = {
+                // Resolve optional Pharmacy Partner Code
+                let linkedPharmacy = null;
+                if (rawPharmacyCode) {
+                    linkedPharmacy = await findApprovedPharmacyByCode(rawPharmacyCode);
+                    if (!linkedPharmacy) {
+                        showToast('كود الصيدلية غير صحيح أو قيد المراجعة، سيتم التسجيل بدونه', 'info');
+                    }
+                }
+
+                const newUserObj = {
                     accountKey,
-                    id: rawId,
-                    name,
+                    accountId: rawId,
                     password,
+                    name,
                     weight,
                     height,
                     age,
                     bloodType,
                     chronicDiseases: selectedChronic,
                     allergies,
+                    pharmacyCode: linkedPharmacy ? linkedPharmacy.code : '',
+                    pharmacyName: linkedPharmacy ? linkedPharmacy.pharmacyName : '',
+                    pharmacyLogo: linkedPharmacy ? (linkedPharmacy.logoDataUrl || '') : '',
+                    pharmacyPhone: linkedPharmacy ? (linkedPharmacy.phone || '') : '',
                     meds: [],
                     doseLogs: {},
-                    alarmTonePref: 'gentle',
+                    alarmTonePref: 'voice',
                     createdAt: new Date().toISOString()
                 };
 
-                await syncAccountToCloud(newAccount);
-                await setDoc(getPrivateSessionDocRef(deviceSessionId), {
-                    accountKey,
-                    loggedInAt: new Date().toISOString()
-                });
+                fallbackMemoryAccounts.set(accountKey, newUserObj);
 
-                showToast('تم إنشاء حسابك وحفظ بياناتك بنجاح! 🎉', 'success');
+                const [savedMain] = await Promise.all([
+                    safeSetDoc(getPublicAccountDocRef(accountKey), newUserObj),
+                    safeSetDoc(getBackupAccountDocRef(accountKey), newUserObj),
+                    safeSetDoc(getSessionDocRef(), { activeAccountKey: accountKey, updatedAt: new Date().toISOString() })
+                ]);
+
+                if (!savedMain) {
+                    showToast('تم إنشاء الحساب محلياً (تأكد من تفعيل Firestore Rules للحفظ السحابي)', 'info');
+                } else {
+                    showToast(`مرحباً بك يا ${name.split(' ')[0]}! تم حفظ حسابك في السحابة بنجاح`, 'success');
+                }
+
                 subscribeToCloudAccount(accountKey);
             } catch (err) {
-                showToast('تعذر إنشاء الحساب في Firestore: ' + err.message, 'error');
+                showToast('حدث خطأ غير متوقع أثناء التسجيل', 'error');
             } finally {
-                btn.disabled = false;
-                btn.textContent = 'إنشاء حسابي والبدء الآن';
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'إنشاء حسابي والبدء الآن';
+            }
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('loginSubmitBtn');
+            const rawId = document.getElementById('loginId').value.trim();
+            const accountKey = sanitizeAccountKey(rawId);
+            const password = document.getElementById('loginPass').value;
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'جاري التحقق...';
+
+            try {
+                let userData = fallbackMemoryAccounts.get(accountKey) || null;
+
+                if (!userData) {
+                    const docSnap = await safeGetDoc(getPublicAccountDocRef(accountKey));
+                    if (docSnap && docSnap.exists()) {
+                        userData = docSnap.data();
+                    } else {
+                        const backupSnap = await safeGetDoc(getBackupAccountDocRef(accountKey));
+                        if (backupSnap && backupSnap.exists()) {
+                            userData = backupSnap.data();
+                            await safeSetDoc(getPublicAccountDocRef(accountKey), userData);
+                        }
+                    }
+                }
+
+                if (!userData || userData.password !== password) {
+                    showToast('بيانات الدخول غير صحيحة أو الحساب غير موجود', 'error');
+                    return;
+                }
+
+                fallbackMemoryAccounts.set(accountKey, userData);
+                await safeSetDoc(getSessionDocRef(), { activeAccountKey: accountKey, updatedAt: new Date().toISOString() });
+                subscribeToCloudAccount(accountKey);
+                showToast(`أهلاً بعودتك يا ${userData.name.split(' ')[0]} 👋`, 'success');
+            } catch (err) {
+                showToast('حدث خطأ أثناء تسجيل الدخول', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'دخول لحسابي الآن';
             }
         }
 
         async function logoutUser() {
-            try {
-                await setDoc(getPrivateSessionDocRef(deviceSessionId), {
-                    accountKey: null,
-                    loggedOutAt: new Date().toISOString()
-                });
-            } catch (e) {}
+            if (unsubscribeProfileDoc) {
+                unsubscribeProfileDoc();
+                unsubscribeProfileDoc = null;
+            }
+            stopActiveAlarmLoop();
+            await safeSetDoc(getSessionDocRef(), { activeAccountKey: null, updatedAt: new Date().toISOString() });
+            activeSessionAccountId = null;
+            currentUser = null;
+            meds = [];
+            doseLogs = {};
             showAuthScreen();
             showToast('تم تسجيل الخروج بنجاح', 'info');
         }
 
-        // ============================================================================
-        // DEVICE CLOCK, PERMISSIONS & LIVE ALARM ENGINE
-        // ============================================================================
-        function formatDateKey(dateObj) {
-            const y = dateObj.getFullYear();
-            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-            const d = String(dateObj.getDate()).padStart(2, '0');
-            return `${y}-${m}-${d}`;
+        function showAuthScreen() {
+            document.getElementById('authScreen').classList.remove('hidden');
+            document.getElementById('appWorkspace').classList.add('hidden');
         }
 
-        function formatTime12Ar(time24) {
-            if (!time24) return '--:--';
-            const [hStr, mStr] = time24.split(':');
-            let h = parseInt(hStr, 10);
-            const suffix = h >= 12 ? 'م' : 'ص';
-            h = h % 12 || 12;
-            return `${String(h).padStart(2, '0')}:${mStr} ${suffix}`;
+        function enterWorkspace() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('pharmacyPortalScreen').classList.add('hidden');
+            document.getElementById('appWorkspace').classList.remove('hidden');
+            checkAndPromptPermissions();
+            renderWorkspace();
         }
 
-        function startRealtimeDeviceClock() {
-            const updateClock = () => {
-                const now = new Date();
-                const clockEl = document.getElementById('liveClockDisplay');
-                const dateEl = document.getElementById('headerDateDisplay');
-
-                if (clockEl) {
-                    clockEl.textContent = now.toLocaleTimeString('en-US', {
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                        hour12: true
-                    });
-                }
-                if (dateEl) {
-                    dateEl.textContent = now.toLocaleDateString('ar-EG', {
-                        weekday: 'long',
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
-                    });
-                }
-
-                if (currentUser) {
-                    updateNextDoseHero(now);
-                    checkScheduledAlarms(now);
+        // ============================================================================
+        // PHARMACY PARTNER PORTAL & SPONSORSHIP LOGIC
+        // ============================================================================
+        function setupPharmacyPortalRoute() {
+            const checkPharmacyRoute = () => {
+                if (window.location.hash === '#pharmacy' || window.location.search.includes('partner=pharmacy')) {
+                    openPharmacyPortal();
                 }
             };
-            updateClock();
-            setInterval(updateClock, 1000);
+            checkPharmacyRoute();
+            window.addEventListener('hashchange', checkPharmacyRoute);
         }
 
-        function checkAndPromptPermissions() {
-            const banner = document.getElementById('permissionsBanner');
-            if (!banner) return;
-            if ('Notification' in window && Notification.permission === 'default') {
-                banner.classList.remove('hidden');
+        function openPharmacyPortal() {
+            document.getElementById('authScreen').classList.add('hidden');
+            document.getElementById('appWorkspace').classList.add('hidden');
+            document.getElementById('pharmacyPortalScreen').classList.remove('hidden');
+        }
+
+        function exitPharmacyPortal() {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+            document.getElementById('pharmacyPortalScreen').classList.add('hidden');
+            if (currentUser) {
+                enterWorkspace();
+            } else {
+                showAuthScreen();
             }
         }
 
-        async function grantAllDevicePermissions() {
+        function switchPharmacyTab(tab) {
+            const regForm = document.getElementById('pharmacyRegisterForm');
+            const statusView = document.getElementById('pharmacyStatusView');
+            const regBtn = document.getElementById('pharmTabRegisterBtn');
+            const statusBtn = document.getElementById('pharmTabStatusBtn');
+
+            if (tab === 'register') {
+                regForm.classList.remove('hidden');
+                statusView.classList.add('hidden');
+                regBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-mint-700 shadow-sm';
+                statusBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800';
+            } else {
+                regForm.classList.add('hidden');
+                statusView.classList.remove('hidden');
+                statusBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-mint-700 shadow-sm';
+                regBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800';
+            }
+        }
+
+        function previewPharmacyLogo(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 180;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+                    else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, w, h);
+                    uploadedPharmacyLogoDataUrl = canvas.toDataURL('image/webp', 0.8);
+                    document.getElementById('pharmLogoPreviewImg').src = uploadedPharmacyLogoDataUrl;
+                    document.getElementById('pharmLogoPreviewBox').classList.remove('hidden');
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function clearPharmacyLogo() {
+            uploadedPharmacyLogoDataUrl = '';
+            const inp = document.getElementById('pharmLogoFileInput');
+            if (inp) inp.value = '';
+            document.getElementById('pharmLogoPreviewBox').classList.add('hidden');
+        }
+
+        async function handlePharmacySubmit(e) {
+            e.preventDefault();
+            const submitBtn = document.getElementById('pharmSubmitBtn');
+            const pharmacyName = document.getElementById('pharmNameInput').value.trim();
+            const phone = document.getElementById('pharmPhoneInput').value.trim();
+            const ownerName = document.getElementById('pharmOwnerInput').value.trim();
+            const address = document.getElementById('pharmAddressInput').value.trim();
+            const targetUsers = parseInt(document.getElementById('pharmTargetUsersInput').value, 10) || 100;
+            const notes = document.getElementById('pharmNotesInput').value.trim();
+            const pharmacyKey = sanitizeAccountKey(phone);
+
+            if (!pharmacyName || !phone || !ownerName || !address) {
+                showToast('يرجى استكمال بيانات الصيدلية الأساسية', 'error');
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'جاري إرسال الطلب...';
+
             try {
-                if ('Notification' in window) {
-                    await Notification.requestPermission();
+                const existingSnap = await safeGetDoc(getPharmacyDocRef(pharmacyKey));
+                if (existingSnap && existingSnap.exists()) {
+                    const existing = existingSnap.data();
+                    switchPharmacyTab('status');
+                    document.getElementById('pharmLookupPhoneInput').value = phone;
+                    renderPharmacyStatusCard(existing);
+                    showToast('لديك طلب مسجل مسبقاً بهذا الرقم', 'info');
+                    return;
                 }
-                if ('geolocation' in navigator) {
-                    navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 4000 });
-                }
-                playAlarmSound('gentle');
-                closePermissionsWizard();
-                showToast('تم تفعيل أذونات التنبيهات والصوت بنجاح 🔔', 'success');
-            } catch (e) {
-                closePermissionsWizard();
+
+                const pharmacyPayload = {
+                    pharmacyKey,
+                    pharmacyName,
+                    phone,
+                    ownerName,
+                    address,
+                    targetUsers,
+                    notes,
+                    logoDataUrl: uploadedPharmacyLogoDataUrl || '',
+                    status: 'pending',
+                    code: '',
+                    createdAt: new Date().toISOString()
+                };
+
+                fallbackMemoryPharmacies.set(pharmacyKey, pharmacyPayload);
+                await safeSetDoc(getPharmacyDocRef(pharmacyKey), pharmacyPayload);
+
+                switchPharmacyTab('status');
+                document.getElementById('pharmLookupPhoneInput').value = phone;
+                renderPharmacyStatusCard(pharmacyPayload);
+                showToast('تم استلام طلبك بنجاح وجاري المراجعة ✅', 'success');
+            } catch (err) {
+                showToast('حدث خطأ أثناء إرسال الطلب', 'error');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'إرسال طلب الانضمام والمراجعة';
             }
         }
 
-        function closePermissionsWizard() {
-            const banner = document.getElementById('permissionsBanner');
-            if (banner) banner.classList.add('hidden');
+        async function checkPharmacyStatusByPhone(e) {
+            e.preventDefault();
+            const phone = document.getElementById('pharmLookupPhoneInput').value.trim();
+            const pharmacyKey = sanitizeAccountKey(phone);
+            let data = fallbackMemoryPharmacies.get(pharmacyKey) || null;
+
+            const snap = await safeGetDoc(getPharmacyDocRef(pharmacyKey));
+            if (snap && snap.exists()) {
+                data = snap.data();
+                fallbackMemoryPharmacies.set(pharmacyKey, data);
+            }
+
+            const resultCard = document.getElementById('pharmacyStatusResultCard');
+            resultCard.classList.remove('hidden');
+
+            if (!data) {
+                resultCard.innerHTML = `
+                    <div class="text-rose-600 font-extrabold text-sm">لم يتم العثور على طلب مسجل بهذا الرقم</div>
+                    <p class="text-xs text-slate-500">تأكد من رقم الهاتف أو قم بتسجيل طلب صيدلية جديد.</p>
+                `;
+                return;
+            }
+            renderPharmacyStatusCard(data);
         }
 
-        function playAlarmSound(tone = alarmTonePref) {
+        function renderPharmacyStatusCard(data) {
+            const resultCard = document.getElementById('pharmacyStatusResultCard');
+            resultCard.classList.remove('hidden');
+
+            if (data.status === 'approved' && data.code) {
+                resultCard.innerHTML = `
+                    <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </div>
+                    <div>
+                        <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">تمت الموافقة وتفعيل الحساب</span>
+                        <h4 class="font-display font-black text-lg text-slate-800 mt-1">${escapeHtml(data.pharmacyName)}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">شارك الكود التالي مع مرضاك ليظهر اسم وشعار صيدليتك داخل تطبيقهم:</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-white border-2 border-dashed border-mint-500 flex items-center justify-between gap-2">
+                        <span class="font-display font-black text-xl text-mint-700 tracking-widest" dir="ltr">${escapeHtml(data.code)}</span>
+                        <button type="button" onclick="copyPharmacyCode('${escapeHtml(data.code)}')" class="px-3.5 py-2 rounded-xl bg-mint-600 hover:bg-mint-700 text-white font-extrabold text-xs flex items-center gap-1.5">
+                            <i class="fa-regular fa-copy"></i>
+                            <span>نسخ الكود</span>
+                        </button>
+                    </div>
+                `;
+            } else {
+                resultCard.innerHTML = `
+                    <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl">
+                        <i class="fa-solid fa-hourglass-half"></i>
+                    </div>
+                    <div>
+                        <span class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-[11px] font-extrabold">قيد المراجعة</span>
+                        <h4 class="font-display font-black text-base text-slate-800 mt-1">${escapeHtml(data.pharmacyName)}</h4>
+                        <p class="text-xs font-bold text-slate-600 mt-1">تم استلام طلبك وجاري المراجعة من قبل إدارة نَبْض.</p>
+                        <p class="text-[11px] text-slate-400 mt-1">بمجرد اعتماد الطلب سيظهر كود الصيدلية الخاص بك هنا مباشرة.</p>
+                    </div>
+                `;
+            }
+        }
+
+        function copyPharmacyCode(code) {
+            const temp = document.createElement('textarea');
+            temp.value = code;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            temp.remove();
+            showToast(`تم نسخ كود الصيدلية (${code}) بنجاح 📋`, 'success');
+        }
+
+        async function findApprovedPharmacyByCode(code) {
+            const cleanCode = String(code || '').trim().toUpperCase();
+            if (!cleanCode) return null;
+
+            for (const p of fallbackMemoryPharmacies.values()) {
+                if (p.status === 'approved' && String(p.code || '').toUpperCase() === cleanCode) {
+                    return p;
+                }
+            }
+
+            try {
+                const q = query(getPharmaciesCollectionRef(), where('code', '==', cleanCode));
+                const snap = await withTimeout(getDocs(q), 4000);
+                let found = null;
+                snap.forEach(d => {
+                    const item = d.data();
+                    if (item.status === 'approved') found = item;
+                });
+                return found;
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function playAlarmSound(tone = alarmTonePref, medInfo = null) {
             try {
                 if (!audioCtx) {
                     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1148,7 +1553,14 @@
                     audioCtx.resume();
                 }
                 const now = audioCtx.currentTime;
-                const freqs = tone === 'urgent' ? [880, 1100, 880, 1100] : tone === 'chime' ? [660, 880] : [523.25, 659.25, 783.99];
+                const freqs = tone === 'urgent'
+                    ? [880, 1100, 880, 1100]
+                    : tone === 'chime'
+                        ? [660, 880]
+                        : tone === 'voice'
+                            ? [587.33, 880]
+                            : [523.25, 659.25, 783.99];
+
                 freqs.forEach((f, idx) => {
                     const osc = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
@@ -1162,50 +1574,224 @@
                     osc.start(now + idx * 0.22);
                     osc.stop(now + idx * 0.22 + 0.21);
                 });
+
+                // Speak user's name and medication name aloud when voice mode is active or medInfo is passed
+                if (tone === 'voice' || medInfo) {
+                    setTimeout(() => {
+                        speakMedicationReminder(medInfo);
+                    }, 480);
+                }
+            } catch (e) {
+                if (tone === 'voice' || medInfo) {
+                    speakMedicationReminder(medInfo);
+                }
+            }
+        }
+
+        // Convert raw PCM16 audio data from Gemini TTS to a playable WAV Blob
+        function pcmToWavBlob(pcm16, sampleRate = 24000) {
+            const numChannels = 1;
+            const byteRate = sampleRate * numChannels * 2;
+            const blockAlign = numChannels * 2;
+            const dataSize = pcm16.byteLength;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            const writeString = (offset, str) => {
+                for (let i = 0; i < str.length; i++) {
+                    view.setUint8(offset + i, str.charCodeAt(i));
+                }
+            };
+
+            writeString(0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(8, 'WAVE');
+            writeString(12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, 16, true);
+            writeString(36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            const pcmBytes = new Uint8Array(pcm16.buffer);
+            new Uint8Array(buffer, 44).set(pcmBytes);
+
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        function base64ToUint8Array(base64) {
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        const ttsAudioCache = new Map();
+
+        async function speakMedicationReminder(medInfo = null) {
+            const firstName = currentUser && currentUser.name ? currentUser.name.split(' ')[0] : '';
+            const callPrefix = firstName ? `يا ${firstName}، ` : '';
+            const speechText = medInfo
+                ? `${callPrefix}حان الآن موعد دواء ${medInfo.name}، الجرعة ${medInfo.doseAmount} ${medInfo.formType}، ${medInfo.instructions}`
+                : `${callPrefix}أهلاً بك في تطبيق نَبْض، حان الآن موعد تناول الدواء`;
+
+            // 1. Try Gemini Native Human Arabic TTS first (works reliably across all browsers/devices)
+            const playedViaGemini = await playGeminiArabicTTS(speechText);
+            if (playedViaGemini) return;
+
+            // 2. Fallback to native browser speechSynthesis if offline
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                    if (window.speechSynthesis.paused) {
+                        window.speechSynthesis.resume();
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const arabicVoice = voices.find(v => v.lang && (v.lang.includes('ar-EG') || v.lang.includes('ar-SA') || v.lang.toLowerCase().startsWith('ar')));
+                    const utterance = new SpeechSynthesisUtterance(speechText);
+                    if (arabicVoice) utterance.voice = arabicVoice;
+                    utterance.lang = (arabicVoice && arabicVoice.lang) || 'ar-EG';
+                    utterance.rate = 0.95;
+                    utterance.volume = 1.0;
+                    window.speechSynthesis.speak(utterance);
+                }
             } catch (e) {}
         }
 
-        function checkScheduledAlarms(now) {
-            const todayKey = formatDateKey(now);
-            const hh = String(now.getHours()).padStart(2, '0');
-            const mm = String(now.getMinutes()).padStart(2, '0');
-            const currentHHMM = `${hh}:${mm}`;
-            const nowMs = now.getTime();
+        async function playGeminiArabicTTS(text) {
+            try {
+                if (currentSpeechAudio) {
+                    currentSpeechAudio.pause();
+                    currentSpeechAudio = null;
+                }
 
-            meds.forEach(med => {
-                (med.times || []).forEach(t => {
-                    const doseKey = `${med.id}_${t}`;
-                    const isTaken = Boolean(doseLogs[todayKey] && doseLogs[todayKey][doseKey]);
-                    if (isTaken) return;
+                if (ttsAudioCache.has(text)) {
+                    const cachedUrl = ttsAudioCache.get(text);
+                    const audio = new Audio(cachedUrl);
+                    audio.volume = 1.0;
+                    currentSpeechAudio = audio;
+                    await audio.play();
+                    return true;
+                }
 
-                    const snoozeUntil = snoozedAlarms[doseKey];
-                    const isSnoozeDue = snoozeUntil && nowMs >= snoozeUntil && nowMs - snoozeUntil < 55000;
-                    const triggerUniqueId = `${todayKey}_${doseKey}_${isSnoozeDue ? 'snooze' : currentHHMM}`;
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{
+                        parts: [{ text: `اقرأ التنبيه الطبي التالي بصوت عربي مصري واضح ودافئ ومسموع: ${text}` }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: "Aoede" }
+                            }
+                        }
+                    },
+                    model: "gemini-2.5-flash-preview-tts"
+                };
 
-                    if ((t === currentHHMM || isSnoozeDue) && !triggeredAlarmKeys.has(triggerUniqueId)) {
-                        triggeredAlarmKeys.add(triggerUniqueId);
-                        delete snoozedAlarms[doseKey];
-                        triggerLiveAlarm(med, t);
-                    }
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
                 });
-            });
+
+                if (!response.ok) return false;
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType || '';
+
+                if (audioData && mimeType.startsWith('audio/')) {
+                    const rateMatch = mimeType.match(/rate=(\d+)/);
+                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                    const rawBytes = base64ToUint8Array(audioData);
+                    const pcm16 = new Int16Array(rawBytes.buffer);
+                    const wavBlob = pcmToWavBlob(pcm16, sampleRate);
+                    const audioUrl = URL.createObjectURL(wavBlob);
+
+                    ttsAudioCache.set(text, audioUrl);
+                    const audio = new Audio(audioUrl);
+                    audio.volume = 1.0;
+                    currentSpeechAudio = audio;
+                    await audio.play();
+                    return true;
+                }
+                return false;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        function stopActiveAlarmLoop() {
+            if (alarmRepeatInterval) {
+                clearInterval(alarmRepeatInterval);
+                alarmRepeatInterval = null;
+            }
+            if (currentSpeechAudio) {
+                try {
+                    currentSpeechAudio.pause();
+                    currentSpeechAudio = null;
+                } catch (e) {}
+            }
+            try {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+            } catch (e) {}
+        }
+
+        function testVoiceReminderPreview() {
+            unlockAudioAndVoiceEngines();
+            const sampleMed = meds[0] || {
+                name: 'بانادول إكسترا',
+                doseAmount: 1,
+                formType: 'أقراص',
+                instructions: 'بعد الأكل'
+            };
+            playAlarmSound('voice', sampleMed);
+            showToast('جاري نطق التنبيه الصوتي باسمك واسم الدواء 🗣️', 'info');
         }
 
         function triggerLiveAlarm(med, timeStr) {
+            stopActiveAlarmLoop();
             activeAlarmDose = { medId: med.id, time: timeStr };
             document.getElementById('alarmMedName').textContent = med.name;
             document.getElementById('alarmMedDetails').textContent = `${med.doseAmount} ${med.formType} • ${med.instructions} (${formatTime12Ar(timeStr)})`;
             document.getElementById('alarmOverlay').classList.remove('hidden');
-            playAlarmSound(alarmTonePref);
+
+            // Play chime + read out user name and medication name aloud
+            playAlarmSound(alarmTonePref, med);
+
+            // Repeat voice callout every 9 seconds until confirmed or snoozed
+            alarmRepeatInterval = setInterval(() => {
+                if (!activeAlarmDose) {
+                    stopActiveAlarmLoop();
+                    return;
+                }
+                playAlarmSound(alarmTonePref, med);
+            }, 9000);
 
             if ('Notification' in window && Notification.permission === 'granted') {
-                new Notification('نَبْض | حان موعد الدواء', {
-                    body: `${med.name} - ${med.doseAmount} ${med.formType} (${med.instructions})`
+                const firstName = currentUser && currentUser.name ? currentUser.name.split(' ')[0] : '';
+                const notifTitle = firstName ? `يا ${firstName} • حان موعد ${med.name}` : `نَبْض | حان موعد ${med.name}`;
+                new Notification(notifTitle, {
+                    body: `الجرعة: ${med.doseAmount} ${med.formType} (${med.instructions}) - الساعة ${formatTime12Ar(timeStr)}`,
+                    tag: `nabdh_${med.id}_${timeStr}`,
+                    renotify: true
                 });
             }
         }
 
         function snoozeActiveAlarm() {
+            stopActiveAlarmLoop();
             if (activeAlarmDose) {
                 const doseKey = `${activeAlarmDose.medId}_${activeAlarmDose.time}`;
                 snoozedAlarms[doseKey] = Date.now() + 10 * 60 * 1000;
@@ -1216,6 +1802,7 @@
         }
 
         async function confirmActiveAlarmDose() {
+            stopActiveAlarmLoop();
             if (activeAlarmDose) {
                 await toggleDoseRecord(activeAlarmDose.medId, activeAlarmDose.time, true);
             }
@@ -1225,25 +1812,51 @@
 
         function saveAlarmTonePreference(tone) {
             alarmTonePref = tone;
-            playAlarmSound(tone);
+            const sampleMed = tone === 'voice' ? (meds[0] || { name: 'الفيتامينات اليومية', doseAmount: 1, formType: 'أقراص', instructions: 'بعد الأكل' }) : null;
+            playAlarmSound(tone, sampleMed);
             updateToneButtonsUI();
             saveUserMedData();
-            showToast('تم تحديث نغمة المنبه وحفظها 🎵', 'success');
+            showToast('تم تحديث أسلوب التنبيه وحفظه 🎵', 'success');
         }
 
         function updateToneButtonsUI() {
             document.querySelectorAll('.tone-btn').forEach(btn => {
-                const t = btn.getAttribute('data-tone');
-                if (t === alarmTonePref) {
-                    btn.className = 'tone-btn p-4 rounded-2xl border-2 border-mint-600 bg-mint-50 text-right space-y-1';
-                } else {
-                    btn.className = 'tone-btn p-4 rounded-2xl border border-slate-200 bg-white text-right space-y-1';
-                }
+                const isSelected = btn.getAttribute('data-tone') === alarmTonePref;
+                btn.className = isSelected
+                    ? 'tone-btn p-4 rounded-2xl border-2 border-mint-600 bg-mint-50 text-right space-y-1 transition'
+                    : 'tone-btn p-4 rounded-2xl border border-slate-200 bg-white text-right space-y-1 transition hover:border-mint-300';
             });
         }
 
         // ============================================================================
-        // NAVIGATION & WORKSPACE RENDERING
+        // PERMISSIONS MANAGEMENT
+        // ============================================================================
+        function checkAndPromptPermissions() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                document.getElementById('permissionsBanner').classList.remove('hidden');
+            }
+        }
+
+        async function grantAllDevicePermissions() {
+            try {
+                if ('Notification' in window && Notification.permission !== 'granted') {
+                    await Notification.requestPermission();
+                }
+                if ('geolocation' in navigator) {
+                    navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 4000 });
+                }
+                playAlarmSound('voice');
+                showToast('تم تفعيل أذونات التنبيه والصوت بنجاح ✅', 'success');
+            } catch (e) {}
+            closePermissionsWizard();
+        }
+
+        function closePermissionsWizard() {
+            document.getElementById('permissionsBanner').classList.add('hidden');
+        }
+
+        // ============================================================================
+        // WORKSPACE RENDERING & NAVIGATION
         // ============================================================================
         function switchView(viewName) {
             document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
@@ -1251,172 +1864,191 @@
             if (target) target.classList.remove('hidden');
 
             document.querySelectorAll('.nav-btn').forEach(btn => {
-                const nav = btn.getAttribute('data-nav');
-                const isMobile = btn.classList.contains('flex-col');
-                if (nav === viewName) {
-                    btn.className = isMobile
-                        ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-mint-700 bg-mint-50 font-extrabold text-[10px]'
-                        : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition bg-mint-50 text-mint-700';
-                } else {
-                    btn.className = isMobile
-                        ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-slate-500 font-bold text-[10px]'
+                const active = btn.getAttribute('data-nav') === viewName;
+                if (btn.closest('aside')) {
+                    btn.className = active
+                        ? 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition bg-mint-50 text-mint-700'
                         : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition text-slate-600 hover:bg-cream-100';
+                } else {
+                    btn.className = active
+                        ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-mint-700 bg-mint-50 font-extrabold text-[10px]'
+                        : 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-slate-500 font-bold text-[10px]';
                 }
             });
 
             if (viewName === 'stats') renderWeeklyStats();
+            if (viewName === 'profile') renderProfileView();
         }
 
         function renderWorkspace() {
             if (!currentUser) return;
-            const firstName = (currentUser.name || 'بك').split(' ')[0];
-            document.getElementById('headerGreeting').textContent = `أهلاً بك، ${firstName}`;
+            const firstName = currentUser.name ? currentUser.name.split(' ')[0] : 'بك';
+            document.getElementById('headerGreeting').textContent = `أهلاً يا ${firstName} 👋`;
 
-            const chronicList = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : [];
-            document.getElementById('dashboardHealthChip').textContent = chronicList.length
-                ? `المتابعة: ${chronicList.join(' • ')}`
-                : 'متابعة صحية يومية';
+            // Render Sponsored Pharmacy Top Banner if user registered with a valid Pharmacy Code
+            const bannerEl = document.getElementById('sponsoredPharmacyBanner');
+            if (currentUser.pharmacyName) {
+                bannerEl.classList.remove('hidden');
+                document.getElementById('sponsoredPharmacyName').textContent = currentUser.pharmacyName;
+                const logoImg = document.getElementById('sponsoredPharmacyLogo');
+                const defaultIcon = document.getElementById('sponsoredPharmacyDefaultIcon');
+                if (currentUser.pharmacyLogo) {
+                    logoImg.src = currentUser.pharmacyLogo;
+                    logoImg.classList.remove('hidden');
+                    defaultIcon.classList.add('hidden');
+                } else {
+                    logoImg.classList.add('hidden');
+                    defaultIcon.classList.remove('hidden');
+                }
+                const callBtn = document.getElementById('sponsoredPharmacyCallBtn');
+                if (currentUser.pharmacyPhone) {
+                    callBtn.href = `tel:${currentUser.pharmacyPhone}`;
+                    callBtn.classList.remove('hidden');
+                } else {
+                    callBtn.classList.add('hidden');
+                }
+            } else {
+                bannerEl.classList.add('hidden');
+            }
+
+            const chronicText = Array.isArray(currentUser.chronicDiseases) && currentUser.chronicDiseases.length
+                ? currentUser.chronicDiseases.join(' • ')
+                : 'صحة جيدة';
+            document.getElementById('dashboardHealthChip').textContent = chronicText;
 
             renderTodaySchedule();
             renderMedsCabinet();
             renderProfileView();
             renderWeeklyStats();
             updateToneButtonsUI();
-            updateNextDoseHero(new Date());
         }
 
         function setDoseFilter(filter) {
             currentDoseFilter = filter;
             document.querySelectorAll('.filter-btn').forEach(btn => {
-                if (btn.getAttribute('data-filter') === filter) {
-                    btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white text-mint-700 shadow-sm';
-                } else {
-                    btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-500';
-                }
+                const isSelected = btn.getAttribute('data-filter') === filter;
+                btn.className = isSelected
+                    ? 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white text-mint-700 shadow-sm'
+                    : 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-500';
             });
             renderTodaySchedule();
         }
 
         function renderTodaySchedule() {
-            const listEl = document.getElementById('todayDosesList');
-            const todayKey = formatDateKey(new Date());
+            const container = document.getElementById('todayDosesList');
+            const todayKey = getTodayDateKey();
             const todayLogs = doseLogs[todayKey] || {};
+            const now = new Date();
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
             let allDoses = [];
             meds.forEach(med => {
-                (med.times || []).forEach(time => {
-                    const doseKey = `${med.id}_${time}`;
+                (med.times || []).forEach(t => {
+                    const [hh, mm] = t.split(':').map(Number);
+                    const totalMins = hh * 60 + mm;
+                    const doseKey = `${med.id}_${t}`;
+                    const isTaken = Boolean(todayLogs[doseKey]);
                     allDoses.push({
                         med,
-                        time,
+                        time: t,
+                        totalMins,
                         doseKey,
-                        taken: Boolean(todayLogs[doseKey])
+                        isTaken
                     });
                 });
             });
 
-            allDoses.sort((a, b) => a.time.localeCompare(b.time));
+            allDoses.sort((a, b) => a.totalMins - b.totalMins);
 
-            const total = allDoses.length;
-            const takenCount = allDoses.filter(d => d.taken).length;
-            const pct = total > 0 ? Math.round((takenCount / total) * 100) : 0;
+            const totalCount = allDoses.length;
+            const takenCount = allDoses.filter(d => d.isTaken).length;
+            const pct = totalCount > 0 ? Math.round((takenCount / totalCount) * 100) : 0;
 
+            document.getElementById('dailyProgressPercent').textContent = `${pct}%`;
+            document.getElementById('dailyProgressText').textContent = `${takenCount} من ${totalCount} جرعات`;
             const circle = document.getElementById('dailyProgressCircle');
             const circumference = 263.89;
-            if (circle) {
-                circle.style.strokeDashoffset = circumference - (pct / 100) * circumference;
-            }
-            document.getElementById('dailyProgressPercent').textContent = `${pct}%`;
-            document.getElementById('dailyProgressText').textContent = `${takenCount} من ${total} جرعات`;
+            circle.style.strokeDashoffset = circumference - (pct / 100) * circumference;
 
-            let filtered = allDoses;
-            if (currentDoseFilter === 'pending') filtered = allDoses.filter(d => !d.taken);
-            if (currentDoseFilter === 'taken') filtered = allDoses.filter(d => d.taken);
+            const upcoming = allDoses.find(d => !d.isTaken && d.totalMins >= nowMinutes) || allDoses.find(d => !d.isTaken) || null;
+            nextScheduledDose = upcoming;
+
+            if (upcoming) {
+                document.getElementById('nextDoseMedName').textContent = upcoming.med.name;
+                document.getElementById('nextDoseDetails').textContent = `${upcoming.med.doseAmount} ${upcoming.med.formType} • ${upcoming.med.instructions}`;
+                document.getElementById('nextDoseTimeBadge').textContent = formatTime12Ar(upcoming.time);
+                document.getElementById('confirmNextDoseBtn').classList.remove('hidden');
+                updateNextDoseCountdown(now);
+            } else {
+                document.getElementById('nextDoseMedName').textContent = totalCount > 0 ? 'أحسنت! أتممت جميع جرعات اليوم 🎉' : 'لا توجد جرعات مجدولة';
+                document.getElementById('nextDoseDetails').textContent = totalCount > 0 ? 'تم تسجيل كافة مواعيد اليوم بنجاح' : 'أضف أدويتك ليبدأ التنبيه في مواعيدها';
+                document.getElementById('nextDoseTimeBadge').textContent = '--:--';
+                document.getElementById('nextDoseCountdown').textContent = totalCount > 0 ? 'التزام 100% لليوم' : 'في انتظار إضافة الأدوية';
+                document.getElementById('confirmNextDoseBtn').classList.add('hidden');
+            }
+
+            const filtered = allDoses.filter(d => {
+                if (currentDoseFilter === 'pending') return !d.isTaken;
+                if (currentDoseFilter === 'taken') return d.isTaken;
+                return true;
+            });
 
             if (filtered.length === 0) {
-                listEl.innerHTML = `
-                    <div class="text-center py-8 px-4 rounded-2xl bg-cream-50 border border-dashed border-slate-200 space-y-2">
-                        <i class="fa-solid fa-capsules text-2xl text-mint-500"></i>
-                        <p class="text-xs font-extrabold text-slate-600">
-                            ${total === 0 ? 'لم تقم بإضافة أي أدوية بعد. اضغط على "إضافة دواء" للبدء!' : 'لا توجد جرعات في هذا التصنيف حالياً.'}
-                        </p>
+                container.innerHTML = `
+                    <div class="text-center py-10 px-4 rounded-2xl bg-cream-50 border border-dashed border-slate-200">
+                        <i class="fa-solid fa-prescription-bottle-medical text-3xl text-mint-500/50 mb-2"></i>
+                        <p class="text-sm font-extrabold text-slate-600">لا توجد جرعات في هذه القائمة حالياً</p>
+                        <p class="text-xs font-semibold text-slate-400 mt-1">اضغط على "إضافة دواء" لجدولة مواعيدك اليومية</p>
                     </div>
                 `;
                 return;
             }
 
-            listEl.innerHTML = filtered.map(item => `
-                <div class="p-4 rounded-2xl border ${item.taken ? 'bg-mint-50/50 border-mint-200' : 'bg-white border-slate-200/80'} flex items-center justify-between gap-3 transition">
-                    <div class="flex items-center gap-3.5">
-                        <div class="px-3 py-2 rounded-xl ${item.taken ? 'bg-mint-600 text-white' : 'bg-cream-100 text-slate-800'} font-display font-black text-xs tabular-nums" dir="ltr">
-                            ${formatTime12Ar(item.time)}
+            container.innerHTML = filtered.map(item => {
+                const isOverdue = !item.isTaken && item.totalMins < nowMinutes;
+                return `
+                    <div class="flex items-center justify-between gap-3 p-4 rounded-2xl border transition ${item.isTaken ? 'bg-mint-50/50 border-mint-200/70' : isOverdue ? 'bg-coral-50/60 border-coral-200' : 'bg-white border-slate-200/80'}">
+                        <div class="flex items-center gap-3.5">
+                            <div class="w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-display font-black text-xs shrink-0 ${item.isTaken ? 'bg-mint-600 text-white' : isOverdue ? 'bg-coral-500 text-white' : 'bg-cream-100 text-slate-700'}" dir="ltr">
+                                <span>${formatTime12Ar(item.time)}</span>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-display font-black text-sm sm:text-base text-slate-800 ${item.isTaken ? 'line-through text-slate-400' : ''}">${escapeHtml(item.med.name)}</h4>
+                                    ${isOverdue ? '<span class="px-2 py-0.5 rounded-full bg-coral-100 text-coral-700 text-[10px] font-extrabold">متأخرة</span>' : ''}
+                                </div>
+                                <p class="text-xs font-semibold text-slate-500 mt-0.5">${item.med.doseAmount} ${escapeHtml(item.med.formType)} • ${escapeHtml(item.med.instructions)}</p>
+                            </div>
                         </div>
-                        <div>
-                            <h4 class="font-display font-black text-sm sm:text-base ${item.taken ? 'line-through text-slate-400' : 'text-slate-800'}">
-                                ${item.med.name}
-                            </h4>
-                            <p class="text-[11px] font-bold text-slate-500">
-                                ${item.med.doseAmount} ${item.med.formType} • ${item.med.instructions}
-                            </p>
-                        </div>
+
+                        <button type="button" onclick="toggleDoseRecord('${item.med.id}', '${item.time}')" class="px-4 py-2.5 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition active:scale-95 ${item.isTaken ? 'bg-mint-100 text-mint-800' : 'bg-mint-600 hover:bg-mint-700 text-white shadow-sm'}">
+                            <i class="fa-solid ${item.isTaken ? 'fa-circle-check' : 'fa-check'}"></i>
+                            <span>${item.isTaken ? 'تم التناول' : 'تأكيد'}</span>
+                        </button>
                     </div>
-                    <button type="button" onclick="toggleDoseRecord('${item.med.id}', '${item.time}')" class="px-4 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition active:scale-95 ${item.taken ? 'bg-mint-100 text-mint-800' : 'bg-mint-600 hover:bg-mint-700 text-white shadow-sm'}">
-                        <i class="fa-solid ${item.taken ? 'fa-check-double' : 'fa-check'}"></i>
-                        <span>${item.taken ? 'تم التناول' : 'تأكيد'}</span>
-                    </button>
-                </div>
-            `).join('');
+                `;
+            }).join('');
         }
 
-        function updateNextDoseHero(now) {
-            const todayKey = formatDateKey(now);
-            const todayLogs = doseLogs[todayKey] || {};
-            const nowMinutes = now.getHours() * 60 + now.getMinutes();
+        function updateNextDoseCountdown(now) {
+            if (!nextScheduledDose) return;
+            const [hh, mm] = nextScheduledDose.time.split(':').map(Number);
+            const target = new Date(now);
+            target.setHours(hh, mm, 0, 0);
+            const diffMs = target - now;
 
-            let upcoming = [];
-            meds.forEach(med => {
-                (med.times || []).forEach(t => {
-                    const doseKey = `${med.id}_${t}`;
-                    if (todayLogs[doseKey]) return;
-                    const [h, m] = t.split(':').map(Number);
-                    const doseMins = h * 60 + m;
-                    upcoming.push({ med, time: t, diff: doseMins - nowMinutes });
-                });
-            });
-
-            upcoming.sort((a, b) => a.diff - b.diff);
-            const next = upcoming[0] || null;
-            nextScheduledDose = next;
-
-            const nameEl = document.getElementById('nextDoseMedName');
-            const detEl = document.getElementById('nextDoseDetails');
-            const timeEl = document.getElementById('nextDoseTimeBadge');
-            const countEl = document.getElementById('nextDoseCountdown');
-            const btnEl = document.getElementById('confirmNextDoseBtn');
-
-            if (!next) {
-                nameEl.textContent = meds.length ? 'أتممت جميع جرعات اليوم 🎉' : 'لا توجد جرعات مجدولة';
-                detEl.textContent = meds.length ? 'عمل رائع! التزامك يحافظ على صحتك' : 'أضف أدويتك ليبدأ التنبيه في مواعيدها';
-                timeEl.textContent = '--:--';
-                countEl.textContent = meds.length ? 'لا توجد جرعات متبقية لليوم' : 'في انتظار إضافة الأدوية';
-                btnEl.classList.add('hidden');
+            const el = document.getElementById('nextDoseCountdown');
+            if (!el) return;
+            if (diffMs <= 0) {
+                el.textContent = 'موعد الجرعة مستحق الآن';
                 return;
             }
-
-            nameEl.textContent = next.med.name;
-            detEl.textContent = `${next.med.doseAmount} ${next.med.formType} • ${next.med.instructions}`;
-            timeEl.textContent = formatTime12Ar(next.time);
-            btnEl.classList.remove('hidden');
-
-            if (next.diff > 0) {
-                const hrs = Math.floor(next.diff / 60);
-                const mins = next.diff % 60;
-                countEl.textContent = hrs > 0 ? `متبقي ${hrs} ساعة و ${mins} دقيقة` : `متبقي ${mins} دقيقة`;
-            } else if (next.diff === 0) {
-                countEl.textContent = 'حان موعد الجرعة الآن!';
-            } else {
-                countEl.textContent = `متأخرة بـ ${Math.abs(next.diff)} دقيقة`;
-            }
+            const totalMins = Math.floor(diffMs / 60000);
+            const hrs = Math.floor(totalMins / 60);
+            const mins = totalMins % 60;
+            el.textContent = hrs > 0
+                ? `متبقي ${hrs} ساعة و ${mins} دقيقة على الموعد`
+                : `متبقي ${mins} دقيقة على الموعد`;
         }
 
         async function confirmNextDoseNow() {
@@ -1424,84 +2056,88 @@
             await toggleDoseRecord(nextScheduledDose.med.id, nextScheduledDose.time, true);
         }
 
-        async function toggleDoseRecord(medId, timeStr, forceTrue = false) {
-            const todayKey = formatDateKey(new Date());
+        async function toggleDoseRecord(medId, timeStr, forceTrue = null) {
+            const todayKey = getTodayDateKey();
             if (!doseLogs[todayKey]) doseLogs[todayKey] = {};
             const doseKey = `${medId}_${timeStr}`;
-            const currentlyTaken = Boolean(doseLogs[todayKey][doseKey]);
-            const nextState = forceTrue ? true : !currentlyTaken;
+            const prevState = Boolean(doseLogs[todayKey][doseKey]);
+            const nextState = forceTrue !== null ? forceTrue : !prevState;
 
-            const med = meds.find(m => m.id === medId);
             if (nextState) {
                 doseLogs[todayKey][doseKey] = new Date().toISOString();
-                if (med && typeof med.remainingUnits === 'number') {
-                    med.remainingUnits = Math.max(0, Number((med.remainingUnits - (med.doseAmount || 1)).toFixed(2)));
-                }
-                showToast('تم تسجيل تناول الجرعة بنجاح ✅', 'success');
             } else {
                 delete doseLogs[todayKey][doseKey];
-                if (med && typeof med.remainingUnits === 'number') {
-                    med.remainingUnits = Number((med.remainingUnits + (med.doseAmount || 1)).toFixed(2));
+            }
+
+            const medIndex = meds.findIndex(m => m.id === medId);
+            if (medIndex !== -1 && typeof meds[medIndex].remainingUnits === 'number') {
+                const amount = Number(meds[medIndex].doseAmount) || 1;
+                if (nextState && !prevState) {
+                    meds[medIndex].remainingUnits = Math.max(0, meds[medIndex].remainingUnits - amount);
+                } else if (!nextState && prevState) {
+                    meds[medIndex].remainingUnits += amount;
                 }
             }
 
             renderWorkspace();
             await saveUserMedData();
+            if (nextState) {
+                showToast('تم تسجيل تناول الجرعة بنجاح ✅', 'success');
+            }
         }
 
         // ============================================================================
-        // MEDICATIONS CABINET & MODAL MANAGEMENT
+        // MEDICATION CABINET & MODAL CRUD
         // ============================================================================
         function renderMedsCabinet() {
             const grid = document.getElementById('medsCabinetGrid');
-            if (!grid) return;
-
-            if (meds.length === 0) {
+            if (!meds || meds.length === 0) {
                 grid.innerHTML = `
-                    <div class="col-span-full soft-card rounded-3xl p-8 text-center space-y-3">
-                        <div class="w-14 h-14 mx-auto rounded-2xl bg-mint-50 text-mint-600 flex items-center justify-center text-2xl">
-                            <i class="fa-solid fa-pills"></i>
-                        </div>
-                        <h4 class="font-display font-black text-base text-slate-800">خزانة الأدوية فارغة</h4>
-                        <p class="text-xs font-semibold text-slate-500">أضف أدويتك لمتابعة مواعيدها والمخزون المتبقي لديك.</p>
+                    <div class="col-span-full soft-card rounded-3xl p-10 text-center space-y-2">
+                        <i class="fa-solid fa-capsules text-4xl text-mint-500/50"></i>
+                        <h4 class="font-display font-black text-base text-slate-700">خزانة الأدوية فارغة</h4>
+                        <p class="text-xs font-semibold text-slate-500">أضف أدويتك لحساب المخزون وتفعيل المنبهات الذكية</p>
                     </div>
                 `;
                 return;
             }
 
             grid.innerHTML = meds.map(med => {
-                const dailyUsage = (med.times?.length || 1) * (med.doseAmount || 1);
-                const daysLeft = dailyUsage > 0 ? Math.floor((med.remainingUnits || 0) / dailyUsage) : 0;
-                const isLow = daysLeft <= 3;
+                const totalUnits = Number(med.totalUnits) || 20;
+                const remUnits = typeof med.remainingUnits === 'number' ? med.remainingUnits : totalUnits;
+                const pct = Math.min(100, Math.max(0, Math.round((remUnits / totalUnits) * 100)));
+                const lowStock = pct <= 25;
 
                 return `
-                    <div class="soft-card rounded-3xl p-5 space-y-4 flex flex-col justify-between">
-                        <div class="space-y-2">
-                            <div class="flex items-start justify-between gap-2">
-                                <div>
-                                    <span class="px-2.5 py-0.5 rounded-lg bg-mint-50 text-mint-700 text-[10px] font-extrabold">${med.formType}</span>
-                                    <h4 class="font-display font-black text-lg text-slate-800 mt-1">${med.name}</h4>
-                                </div>
-                                <div class="flex items-center gap-1">
-                                    <button type="button" onclick="openMedModal('${med.id}')" class="w-8 h-8 rounded-xl bg-cream-100 hover:bg-mint-50 text-slate-600 hover:text-mint-700 flex items-center justify-center text-xs">
-                                        <i class="fa-solid fa-pen"></i>
-                                    </button>
-                                    <button type="button" onclick="deleteMed('${med.id}')" class="w-8 h-8 rounded-xl bg-cream-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs">
-                                        <i class="fa-solid fa-trash"></i>
-                                    </button>
-                                </div>
+                    <div class="soft-card rounded-3xl p-5 flex flex-col justify-between space-y-4">
+                        <div class="flex items-start justify-between gap-2">
+                            <div>
+                                <span class="px-2.5 py-0.5 rounded-full bg-mint-50 text-mint-700 text-[11px] font-extrabold">${escapeHtml(med.formType)}</span>
+                                <h4 class="font-display font-black text-lg text-slate-800 mt-1.5">${escapeHtml(med.name)}</h4>
+                                <p class="text-xs font-semibold text-slate-500">${med.doseAmount} ${escapeHtml(med.formType)} • ${escapeHtml(med.instructions)}</p>
                             </div>
-                            <p class="text-xs font-bold text-slate-500">الجرعة: ${med.doseAmount} ${med.formType} • ${med.instructions}</p>
-                            <div class="flex flex-wrap gap-1.5 pt-1">
-                                ${(med.times || []).map(t => `<span class="px-2.5 py-1 rounded-xl bg-cream-100 text-slate-700 font-display font-bold text-[11px]" dir="ltr">${formatTime12Ar(t)}</span>`).join('')}
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="openMedModal('${med.id}')" class="w-8 h-8 rounded-xl bg-cream-100 hover:bg-mint-100 text-slate-600 hover:text-mint-700 flex items-center justify-center transition">
+                                    <i class="fa-solid fa-pen text-xs"></i>
+                                </button>
+                                <button type="button" onclick="deleteMed('${med.id}')" class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center transition">
+                                    <i class="fa-solid fa-trash text-xs"></i>
+                                </button>
                             </div>
                         </div>
 
-                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span class="font-bold text-slate-500">المخزون المتبقي: <strong class="text-slate-800">${med.remainingUnits ?? 0}</strong></span>
-                            <span class="px-2.5 py-1 rounded-xl font-extrabold ${isLow ? 'bg-coral-50 text-coral-700' : 'bg-skysoft-50 text-skysoft-700'}">
-                                يكفي ~${daysLeft} يوم
-                            </span>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${(med.times || []).map(t => `<span class="px-2.5 py-1 rounded-xl bg-cream-100 text-slate-700 font-display font-bold text-xs" dir="ltr">${formatTime12Ar(t)}</span>`).join('')}
+                        </div>
+
+                        <div class="space-y-1.5 pt-2 border-t border-slate-100">
+                            <div class="flex items-center justify-between text-xs font-extrabold">
+                                <span class="${lowStock ? 'text-coral-600' : 'text-slate-600'}">المخزون المتبقي: ${remUnits} من ${totalUnits}</span>
+                                <span class="${lowStock ? 'text-coral-600' : 'text-mint-700'}">${pct}%</span>
+                            </div>
+                            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                                <div class="h-full rounded-full ${lowStock ? 'bg-coral-500' : 'bg-mint-500'}" style="width: ${pct}%"></div>
+                            </div>
                         </div>
                     </div>
                 `;
@@ -1509,20 +2145,58 @@
         }
 
         function initModalControls() {
-            const container = document.getElementById('timeSlotsContainer');
-            if (container && container.children.length === 0) {
-                addTimeSlotInput('09:00');
+            const modal = document.getElementById('medModal');
+            if (modal) {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeMedModal();
+                });
             }
         }
 
-        function addTimeSlotInput(defaultVal = '09:00') {
+        function openMedModal(medId = null) {
+            const modal = document.getElementById('medModal');
+            const titleEl = document.getElementById('medModalTitle');
+            const container = document.getElementById('timeSlotsContainer');
+            container.innerHTML = '';
+
+            if (medId) {
+                const med = meds.find(m => m.id === medId);
+                if (!med) return;
+                titleEl.textContent = 'تعديل بيانات الدواء';
+                document.getElementById('editMedId').value = med.id;
+                document.getElementById('medName').value = med.name;
+                document.getElementById('medFormType').value = med.formType || 'أقراص';
+                document.getElementById('medDoseAmount').value = med.doseAmount || 1;
+                document.getElementById('medInstructions').value = med.instructions || 'بعد الأكل';
+                document.getElementById('medBoxesBought').value = med.boxesBought || 1;
+                document.getElementById('medUnitsPerBox').value = med.unitsPerBox || 20;
+                (med.times || ['09:00']).forEach(t => addTimeSlotInput(t));
+            } else {
+                titleEl.textContent = 'إضافة دواء جديد';
+                document.getElementById('editMedId').value = '';
+                document.getElementById('medForm').reset();
+                document.getElementById('medDoseAmount').value = 1;
+                document.getElementById('medBoxesBought').value = 1;
+                document.getElementById('medUnitsPerBox').value = 20;
+                addTimeSlotInput('09:00');
+            }
+
+            updateStockDurationHint();
+            modal.classList.remove('hidden');
+        }
+
+        function closeMedModal() {
+            document.getElementById('medModal').classList.add('hidden');
+        }
+
+        function addTimeSlotInput(defaultTime = '09:00') {
             const container = document.getElementById('timeSlotsContainer');
             const row = document.createElement('div');
             row.className = 'flex items-center gap-2';
             row.innerHTML = `
-                <input type="time" value="${defaultVal}" required oninput="updateStockDurationHint()" class="med-time-input flex-1 px-3.5 py-2 rounded-xl bg-cream-50 border border-slate-200 text-sm font-bold" dir="ltr">
-                <button type="button" onclick="this.parentElement.remove(); updateStockDurationHint();" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center text-xs">
-                    <i class="fa-solid fa-trash-can"></i>
+                <input type="time" value="${defaultTime}" required class="med-time-input flex-1 px-3.5 py-2 rounded-xl bg-cream-50 border border-slate-200 text-sm font-extrabold" dir="ltr">
+                <button type="button" onclick="this.parentElement.remove(); updateStockDurationHint();" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                    <i class="fa-solid fa-trash-can text-xs"></i>
                 </button>
             `;
             container.appendChild(row);
@@ -1542,50 +2216,14 @@
 
         function updateStockDurationHint() {
             const boxes = parseInt(document.getElementById('medBoxesBought').value, 10) || 1;
-            const perBox = parseInt(document.getElementById('medUnitsPerBox').value, 10) || 1;
-            const doseAmt = parseFloat(document.getElementById('medDoseAmount').value) || 1;
+            const perBox = parseInt(document.getElementById('medUnitsPerBox').value, 10) || 20;
+            const dose = parseFloat(document.getElementById('medDoseAmount').value) || 1;
             const slotsCount = document.querySelectorAll('.med-time-input').length || 1;
-
             const totalUnits = boxes * perBox;
-            const dailyConsume = doseAmt * slotsCount;
-            const days = dailyConsume > 0 ? Math.floor(totalUnits / dailyConsume) : 0;
+            const dailyUse = dose * slotsCount;
+            const days = dailyUse > 0 ? Math.floor(totalUnits / dailyUse) : 0;
 
-            const hintEl = document.getElementById('stockDurationHint');
-            if (hintEl) {
-                hintEl.textContent = `الإجمالي: ${totalUnits} وحدة • يكفي لمدة ${days} يوم تقريباً`;
-            }
-        }
-
-        function openMedModal(medId = null) {
-            const modal = document.getElementById('medModal');
-            const form = document.getElementById('medForm');
-            const container = document.getElementById('timeSlotsContainer');
-            form.reset();
-            container.innerHTML = '';
-            document.getElementById('editMedId').value = medId || '';
-
-            if (medId) {
-                const med = meds.find(m => m.id === medId);
-                if (med) {
-                    document.getElementById('medModalTitle').textContent = 'تعديل بيانات الدواء';
-                    document.getElementById('medName').value = med.name;
-                    document.getElementById('medFormType').value = med.formType;
-                    document.getElementById('medDoseAmount').value = med.doseAmount;
-                    document.getElementById('medInstructions').value = med.instructions;
-                    document.getElementById('medBoxesBought').value = med.boxesBought || 1;
-                    document.getElementById('medUnitsPerBox').value = med.unitsPerBox || 20;
-                    (med.times || ['09:00']).forEach(t => addTimeSlotInput(t));
-                }
-            } else {
-                document.getElementById('medModalTitle').textContent = 'إضافة دواء جديد';
-                addTimeSlotInput('09:00');
-            }
-            updateStockDurationHint();
-            modal.classList.remove('hidden');
-        }
-
-        function closeMedModal() {
-            document.getElementById('medModal').classList.add('hidden');
+            document.getElementById('stockDurationHint').textContent = `الإجمالي: ${totalUnits} وحدة • تكفي لمدة ${days} يوم تقريباً`;
         }
 
         async function handleSaveMed(e) {
@@ -1597,6 +2235,8 @@
             const instructions = document.getElementById('medInstructions').value;
             const boxesBought = parseInt(document.getElementById('medBoxesBought').value, 10) || 1;
             const unitsPerBox = parseInt(document.getElementById('medUnitsPerBox').value, 10) || 20;
+            const totalUnits = boxesBought * unitsPerBox;
+
             const times = Array.from(document.querySelectorAll('.med-time-input'))
                 .map(inp => inp.value)
                 .filter(Boolean);
@@ -1605,8 +2245,6 @@
                 showToast('يرجى إدخال اسم الدواء وموعد واحد على الأقل', 'error');
                 return;
             }
-
-            const totalUnits = boxesBought * unitsPerBox;
 
             if (editId) {
                 const idx = meds.findIndex(m => m.id === editId);
@@ -1619,28 +2257,30 @@
                         instructions,
                         boxesBought,
                         unitsPerBox,
+                        totalUnits,
                         remainingUnits: totalUnits,
-                        times
+                        times: [...new Set(times)].sort()
                     };
                 }
             } else {
                 meds.push({
-                    id: 'med_' + Date.now(),
+                    id: 'med_' + Date.now().toString(36),
                     name,
                     formType,
                     doseAmount,
                     instructions,
                     boxesBought,
                     unitsPerBox,
+                    totalUnits,
                     remainingUnits: totalUnits,
-                    times
+                    times: [...new Set(times)].sort()
                 });
             }
 
             closeMedModal();
             renderWorkspace();
             await saveUserMedData();
-            showToast('تم حفظ الدواء ومزامنته سحابياً 💊', 'success');
+            showToast('تم حفظ الدواء وجدولة مواعيده بنجاح 💊', 'success');
         }
 
         async function deleteMed(medId) {
@@ -1651,20 +2291,20 @@
         }
 
         // ============================================================================
-        // HEALTH PROFILE VIEW & EDITING
+        // HEALTH PROFILE VIEW & EDIT
         // ============================================================================
         function renderProfileView() {
             if (!currentUser) return;
             document.getElementById('profileDisplayName').textContent = currentUser.name || '--';
-            document.getElementById('profileDisplayAccount').textContent = currentUser.id || '--';
+            document.getElementById('profileDisplayAccount').textContent = currentUser.accountId || '--';
 
-            const w = parseFloat(currentUser.weight) || 0;
-            const h = parseFloat(currentUser.height) || 0;
+            const w = Number(currentUser.weight) || 0;
+            const h = Number(currentUser.height) || 0;
             document.getElementById('profWeightVal').textContent = w ? `${w} كجم` : '--';
             document.getElementById('profHeightVal').textContent = h ? `${h} سم` : '--';
 
             if (w > 0 && h > 0) {
-                const bmi = (w / Math.pow(h / 100, 2)).toFixed(1);
+                const bmi = (w / ((h / 100) ** 2)).toFixed(1);
                 document.getElementById('profBmiVal').textContent = bmi;
             } else {
                 document.getElementById('profBmiVal').textContent = '--';
@@ -1674,9 +2314,11 @@
             const age = currentUser.age ? `${currentUser.age} سنة` : 'العمر غير محدد';
             document.getElementById('profBloodAgeVal').textContent = `${blood} • ${age}`;
 
-            const chronicTags = document.getElementById('profChronicTags');
-            const list = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : ['لا يوجد'];
-            chronicTags.innerHTML = list.map(c => `<span class="px-3 py-1 rounded-xl bg-mint-100 text-mint-800 text-xs font-extrabold">${c}</span>`).join('');
+            const tagsEl = document.getElementById('profChronicTags');
+            const diseases = Array.isArray(currentUser.chronicDiseases) && currentUser.chronicDiseases.length
+                ? currentUser.chronicDiseases
+                : ['لا يوجد'];
+            tagsEl.innerHTML = diseases.map(d => `<span class="px-3 py-1 rounded-xl bg-white border border-mint-200 text-mint-800 text-xs font-extrabold">${escapeHtml(d)}</span>`).join('');
 
             document.getElementById('profAllergiesVal').textContent = currentUser.allergies || 'لا توجد حساسية مسجلة';
         }
@@ -1684,9 +2326,9 @@
         function toggleProfileEditMode(forceState = null) {
             const readView = document.getElementById('profileReadOnlyView');
             const editForm = document.getElementById('profileEditForm');
-            const isEditing = forceState !== null ? forceState : editForm.classList.contains('hidden');
+            const shouldEdit = forceState !== null ? forceState : editForm.classList.contains('hidden');
 
-            if (isEditing && currentUser) {
+            if (shouldEdit) {
                 document.getElementById('editProfName').value = currentUser.name || '';
                 document.getElementById('editProfWeight').value = currentUser.weight || '';
                 document.getElementById('editProfHeight').value = currentUser.height || '';
@@ -1694,20 +2336,16 @@
                 document.getElementById('editProfBlood').value = currentUser.bloodType || '';
                 document.getElementById('editProfAllergies').value = currentUser.allergies || '';
 
-                const activeDiseases = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : [];
+                const currentDiseases = currentUser.chronicDiseases || [];
                 document.querySelectorAll('#editChronicContainer .edit-chronic-chip').forEach(btn => {
-                    if (activeDiseases.includes(btn.getAttribute('data-val'))) {
-                        btn.classList.add('active');
-                    } else {
-                        btn.classList.remove('active');
-                    }
+                    btn.classList.toggle('active', currentDiseases.includes(btn.getAttribute('data-val')));
                 });
 
                 readView.classList.add('hidden');
                 editForm.classList.remove('hidden');
             } else {
-                editForm.classList.add('hidden');
                 readView.classList.remove('hidden');
+                editForm.classList.add('hidden');
             }
         }
 
@@ -1727,9 +2365,7 @@
 
         async function handleSaveProfileEdit(e) {
             e.preventDefault();
-            if (!currentUser) return;
-
-            const selectedChronic = Array.from(document.querySelectorAll('#editChronicContainer .edit-chronic-chip.active'))
+            const selected = Array.from(document.querySelectorAll('#editChronicContainer .edit-chronic-chip.active'))
                 .map(b => b.getAttribute('data-val'));
 
             currentUser.name = document.getElementById('editProfName').value.trim();
@@ -1738,250 +2374,434 @@
             currentUser.age = document.getElementById('editProfAge').value ? parseInt(document.getElementById('editProfAge').value, 10) : null;
             currentUser.bloodType = document.getElementById('editProfBlood').value;
             currentUser.allergies = document.getElementById('editProfAllergies').value.trim();
-            currentUser.chronicDiseases = selectedChronic.length ? selectedChronic : ['لا يوجد'];
+            currentUser.chronicDiseases = selected.length ? selected : ['لا يوجد'];
 
             toggleProfileEditMode(false);
             renderWorkspace();
             await saveUserMedData();
-            showToast('تم تحديث بيانات ملفك الصحي بنجاح ✅', 'success');
+            showToast('تم تحديث بيانات ملفك الصحي وحفظها ✅', 'success');
         }
 
         // ============================================================================
-        // WEEKLY ADHERENCE CHART
+        // WEEKLY STATS BAR CHART
         // ============================================================================
         function renderWeeklyStats() {
             const container = document.getElementById('weeklyChartBars');
             if (!container) return;
 
-            const totalDailyScheduled = meds.reduce((acc, m) => acc + (m.times?.length || 0), 0);
-            const daysAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-            let html = '';
+            const totalDailyDoses = meds.reduce((acc, m) => acc + (Array.isArray(m.times) ? m.times.length : 0), 0);
+            const daysHtml = [];
 
             for (let i = 6; i >= 0; i--) {
                 const d = new Date();
                 d.setDate(d.getDate() - i);
-                const key = formatDateKey(d);
+                const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const dayLabel = d.toLocaleDateString('ar-EG', { weekday: 'short' });
                 const takenCount = doseLogs[key] ? Object.keys(doseLogs[key]).length : 0;
-                const pct = totalDailyScheduled > 0 ? Math.min(100, Math.round((takenCount / totalDailyScheduled) * 100)) : 0;
+                const pct = totalDailyDoses > 0 ? Math.min(100, Math.round((takenCount / totalDailyDoses) * 100)) : 0;
 
-                html += `
+                daysHtml.push(`
                     <div class="flex flex-col items-center justify-end h-full gap-1.5 pb-2">
                         <span class="text-[10px] font-black text-slate-600 tabular-nums">${pct}%</span>
-                        <div class="w-full max-w-[28px] bg-slate-200/70 rounded-t-xl h-28 flex items-end overflow-hidden">
-                            <div class="w-full bg-gradient-to-t from-mint-600 to-teal-400 rounded-t-xl transition-all duration-500" style="height: ${Math.max(8, pct)}%"></div>
+                        <div class="w-full max-w-[28px] bg-slate-200/70 rounded-t-xl h-24 flex items-end overflow-hidden">
+                            <div class="w-full bg-gradient-to-t from-mint-600 to-teal-400 rounded-t-xl transition-all duration-500" style="height: ${Math.max(6, pct)}%"></div>
                         </div>
-                        <span class="text-[10px] font-bold text-slate-500">${daysAr[d.getDay()]}</span>
+                        <span class="text-[10px] font-extrabold text-slate-500">${dayLabel}</span>
                     </div>
-                `;
+                `);
             }
-            container.innerHTML = html;
+            container.innerHTML = daysHtml.join('');
         }
 
         // ============================================================================
-        // FULL CLOUD BACKUP JSON EXPORT (FOR ADMIN VAULT)
-        // ============================================================================
-        function exportFullCloudBackupJSON() {
-            const payload = {
-                project: 'Nabdh - Y Creation',
-                exportedAt: new Date().toISOString(),
-                totalUsers: adminCachedAccounts.length,
-                accounts: adminCachedAccounts
-            };
-            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `nabdh-full-backup-${formatDateKey(new Date())}.json`;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-            showToast('تم تحميل النسخة الاحتياطية الكاملة لجميع المستخدمين ✅', 'success');
-        }
-
-        // ============================================================================
-        // HIDDEN ADMIN DASHBOARD (Y CREATION VAULT - IN-MEMORY ONLY)
+        // STEALTH IN-MEMORY ADMIN VAULT (Y CREATION)
         // ============================================================================
         function setupSecretAdminTrigger() {
             window.addEventListener('keydown', (e) => {
-                if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'Y' || e.key === 'y')) {
+                if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'Y' || e.key === 'y' || e.code === 'KeyY')) {
                     e.preventDefault();
-                    promptAdminVaultAccess();
+                    promptAdminAccess();
                 }
             });
 
-            const checkHashVault = () => {
+            const checkVaultHash = () => {
                 if (window.location.hash === '#yc-vault') {
                     history.replaceState(null, '', window.location.pathname + window.location.search);
-                    promptAdminVaultAccess();
+                    promptAdminAccess();
                 }
             };
-            window.addEventListener('hashchange', checkHashVault);
-            checkHashVault();
+            checkVaultHash();
+            window.addEventListener('hashchange', checkVaultHash);
         }
 
-        function promptAdminVaultAccess() {
-            if (document.getElementById('ycVaultPromptOverlay')) return;
-            const overlay = document.createElement('div');
-            overlay.id = 'ycVaultPromptOverlay';
-            overlay.className = 'fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4';
-            overlay.innerHTML = `
-                <div class="bg-slate-900 border border-slate-700/80 w-full max-w-xs rounded-3xl p-6 text-center space-y-4 shadow-2xl">
-                    <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center font-display font-black text-xl shadow-lg">Y</div>
-                    <div>
-                        <h4 class="font-display font-black text-base text-white">Y Creation Vault</h4>
-                        <p class="text-[11px] text-slate-400 mt-0.5">أدخل مفتاح الوصول الإداري</p>
-                    </div>
-                    <input type="password" id="ycVaultPassInput" placeholder="••••" class="w-full px-4 py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-white text-center font-black tracking-widest outline-none focus:border-mint-500" dir="ltr">
+        function promptAdminAccess() {
+            const existing = document.getElementById('ycAdminGate');
+            if (existing) existing.remove();
+
+            const gate = document.createElement('div');
+            gate.id = 'ycAdminGate';
+            gate.className = 'fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4';
+            gate.innerHTML = `
+                <div class="bg-slate-900 border border-slate-800 w-full max-w-xs rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+                    <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center font-display font-black text-xl">Y</div>
+                    <h4 class="font-display font-black text-white text-base">Y Creation Vault</h4>
+                    <input type="password" id="ycAdminPinInput" placeholder="••••" class="w-full px-4 py-3 rounded-2xl bg-slate-800 border border-slate-700 text-white text-center font-black tracking-widest outline-none focus:border-mint-500" dir="ltr">
                     <div class="grid grid-cols-2 gap-2">
-                        <button type="button" id="ycVaultCancelBtn" class="py-2.5 rounded-xl bg-slate-800 text-slate-400 font-bold text-xs">إغلاق</button>
-                        <button type="button" id="ycVaultVerifyBtn" class="py-2.5 rounded-xl bg-mint-600 text-white font-extrabold text-xs">دخول</button>
+                        <button type="button" id="ycGateCancel" class="py-2.5 rounded-xl bg-slate-800 text-slate-400 font-bold text-xs">إغلاق</button>
+                        <button type="button" id="ycGateUnlock" class="py-2.5 rounded-xl bg-mint-600 text-white font-extrabold text-xs">دخول</button>
                     </div>
                 </div>
             `;
-            document.body.appendChild(overlay);
-            const inp = document.getElementById('ycVaultPassInput');
-            inp.focus();
+            document.body.appendChild(gate);
 
-            const closePrompt = () => overlay.remove();
-            const verifyPass = () => {
-                const val = inp.value;
-                closePrompt();
-                if (val === '2026') {
-                    openAdminDashboard();
+            const input = document.getElementById('ycAdminPinInput');
+            input.focus();
+
+            const verifyPin = () => {
+                if (input.value === '2026') {
+                    gate.remove();
+                    openAdminVaultDashboard();
+                } else {
+                    gate.remove();
                 }
             };
 
-            document.getElementById('ycVaultCancelBtn').onclick = closePrompt;
-            document.getElementById('ycVaultVerifyBtn').onclick = verifyPass;
-            inp.addEventListener('keydown', (ev) => {
-                if (ev.key === 'Enter') verifyPass();
-                if (ev.key === 'Escape') closePrompt();
+            document.getElementById('ycGateCancel').onclick = () => gate.remove();
+            document.getElementById('ycGateUnlock').onclick = verifyPin;
+            input.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') verifyPin();
+                if (ev.key === 'Escape') gate.remove();
             });
         }
 
-        async function openAdminDashboard() {
-            closeAdminDashboard();
-            try {
-                const snap = await getDocs(getPublicAccountsCollectionRef());
-                adminCachedAccounts = snap.docs.map(d => d.data());
-            } catch (err) {
-                showToast('تعذر جلب البيانات من Firestore: ' + err.message, 'error');
-                return;
-            }
-
-            const totalUsers = adminCachedAccounts.length;
-            const totalMeds = adminCachedAccounts.reduce((sum, u) => sum + (Array.isArray(u.meds) ? u.meds.length : 0), 0);
-            const totalDosesLogged = adminCachedAccounts.reduce((sum, u) => {
-                const logs = u.doseLogs || {};
-                return sum + Object.values(logs).reduce((s, dayObj) => s + Object.keys(dayObj || {}).length, 0);
-            }, 0);
+        async function openAdminVaultDashboard() {
+            const existing = document.getElementById('ycAdminDashboardModal');
+            if (existing) existing.remove();
 
             const modal = document.createElement('div');
-            modal.id = 'ycAdminDashboardOverlay';
-            modal.className = 'fixed inset-0 z-[9999] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4';
+            modal.id = 'ycAdminDashboardModal';
+            modal.className = 'fixed inset-0 z-[100] bg-slate-950/90 backdrop-blur-lg flex items-center justify-center p-3 sm:p-6 overflow-y-auto';
             modal.innerHTML = `
-                <div class="bg-slate-900 border border-slate-700/80 text-slate-100 w-full max-w-4xl rounded-[2rem] p-6 shadow-2xl max-h-[90vh] flex flex-col space-y-5">
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                <div class="bg-slate-900 border border-slate-800 w-full max-w-4xl rounded-3xl p-5 sm:p-7 text-slate-100 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-4">
                         <div class="flex items-center gap-3">
-                            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center font-display font-black text-xl">Y</div>
+                            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center font-display font-black text-lg">Y</div>
                             <div>
-                                <h3 class="font-display font-black text-lg text-white">مركز قيادة Y Creation • نَبْض</h3>
-                                <p class="text-xs text-slate-400">إحصائيات المستخدمين الحية من Firestore (nabdh-a143d)</p>
+                                <h3 class="font-display font-black text-lg text-white">مركز قيادة Y Creation</h3>
+                                <p class="text-xs text-slate-400">إحصائيات المستخدمين الحية من قاعدة بيانات Firestore</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="exportFullCloudBackupJSON()" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-500 text-white font-extrabold text-xs flex items-center gap-1.5">
-                                <i class="fa-solid fa-download"></i>
-                                <span>تصدير JSON</span>
-                            </button>
-                            <button type="button" onclick="closeAdminDashboard()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                            <button type="button" id="ycExportJsonBtn" class="px-3.5 py-2 rounded-xl bg-mint-600 hover:bg-mint-500 text-white font-extrabold text-xs">تصدير JSON</button>
+                            <button type="button" id="ycCloseAdminBtn" class="w-9 h-9 rounded-xl bg-slate-800 text-slate-400 hover:text-white flex items-center justify-center">
                                 <i class="fa-solid fa-xmark"></i>
                             </button>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-3 gap-3">
-                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/60">
-                            <span class="text-[11px] text-slate-400 font-bold block">إجمالي المستخدمين</span>
-                            <span class="font-display text-2xl font-black text-mint-400 mt-1 block">${totalUsers}</span>
+                    <div id="ycAdminStatsCards" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70">
+                            <span class="text-xs text-slate-400 block">إجمالي المستخدمين</span>
+                            <span id="ycStatUsers" class="font-display text-2xl font-black text-mint-400 mt-1 block">...</span>
                         </div>
-                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/60">
-                            <span class="text-[11px] text-slate-400 font-bold block">إجمالي الأدوية المسجلة</span>
-                            <span class="font-display text-2xl font-black text-skysoft-400 mt-1 block">${totalMeds}</span>
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70">
+                            <span class="text-xs text-slate-400 block">إجمالي الأدوية</span>
+                            <span id="ycStatMeds" class="font-display text-2xl font-black text-sky-400 mt-1 block">...</span>
                         </div>
-                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/60">
-                            <span class="text-[11px] text-slate-400 font-bold block">الجرعات المؤكدة</span>
-                            <span class="font-display text-2xl font-black text-coral-400 mt-1 block">${totalDosesLogged}</span>
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70">
+                            <span class="text-xs text-slate-400 block">الجرعات المؤكدة</span>
+                            <span id="ycStatDoses" class="font-display text-2xl font-black text-emerald-400 mt-1 block">...</span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/70">
+                            <span class="text-xs text-slate-400 block">حالة السحابة</span>
+                            <span id="ycStatCloud" class="font-display text-sm font-black text-amber-400 mt-2 block">جاري الجلب...</span>
                         </div>
                     </div>
 
-                    <div class="flex-1 overflow-y-auto space-y-2.5 pr-1">
-                        ${totalUsers === 0 ? '<p class="text-center text-sm text-slate-400 py-8">لا يوجد مستخدمون مسجلون في قاعدة البيانات حتى الآن</p>' : adminCachedAccounts.map((u, i) => `
-                            <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
-                                <div>
-                                    <div class="flex items-center gap-2">
-                                        <span class="px-2 py-0.5 rounded-lg bg-mint-500/20 text-mint-300 text-[10px] font-black">#${i + 1}</span>
-                                        <h4 class="font-display font-black text-sm text-white">${u.name || 'بدون اسم'}</h4>
-                                        <span class="text-xs text-slate-400" dir="ltr">(${u.id || '--'})</span>
-                                    </div>
-                                    <p class="text-[11px] text-slate-400 mt-1">
-                                        الوزن: ${u.weight || '--'} كجم • الطول: ${u.height || '--'} سم • الأمراض: ${(u.chronicDiseases || []).join('، ')}
-                                    </p>
-                                </div>
-                                <div class="text-left">
-                                    <span class="px-3 py-1 rounded-xl bg-slate-700 text-xs font-extrabold text-mint-300">
-                                        ${Array.isArray(u.meds) ? u.meds.length : 0} أدوية
-                                    </span>
-                                </div>
-                            </div>
-                        `).join('')}
+                    <div class="overflow-x-auto rounded-2xl border border-slate-800">
+                        <table class="w-full text-right text-xs">
+                            <thead class="bg-slate-800/90 text-slate-300 font-extrabold">
+                                <tr>
+                                    <th class="p-3">الاسم</th>
+                                    <th class="p-3">الحساب</th>
+                                    <th class="p-3">الوزن / الطول</th>
+                                    <th class="p-3">الأمراض المزمنة</th>
+                                    <th class="p-3">كود الصيدلية</th>
+                                    <th class="p-3">الأدوية</th>
+                                </tr>
+                            </thead>
+                            <tbody id="ycAdminUsersTable" class="divide-y divide-slate-800 text-slate-300">
+                                <tr><td colspan="6" class="p-6 text-center text-slate-500">جاري تحميل بيانات المستخدمين...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pharmacy Partner Requests & Approvals Section -->
+                    <div class="space-y-3 pt-2 border-t border-slate-800">
+                        <div class="flex items-center justify-between">
+                            <h4 class="font-display font-black text-base text-mint-400 flex items-center gap-2">
+                                <i class="fa-solid fa-mortar-pestle"></i>
+                                <span>طلبات الصيدليات الشريكة وتوليد الأكواد</span>
+                            </h4>
+                            <span id="ycPharmaciesCountBadge" class="px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 text-[11px] font-bold">0 صيدليات</span>
+                        </div>
+                        <div class="overflow-x-auto rounded-2xl border border-slate-800">
+                            <table class="w-full text-right text-xs">
+                                <thead class="bg-slate-800/90 text-slate-300 font-extrabold">
+                                    <tr>
+                                        <th class="p-3">الصيدلية</th>
+                                        <th class="p-3">الصيدلي والهاتف</th>
+                                        <th class="p-3">المستهدف</th>
+                                        <th class="p-3">العملاء المسجلين</th>
+                                        <th class="p-3">الحالة / الكود</th>
+                                        <th class="p-3">الإجراء</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="ycAdminPharmaciesTable" class="divide-y divide-slate-800 text-slate-300">
+                                    <tr><td colspan="6" class="p-6 text-center text-slate-500">جاري تحميل طلبات الصيدليات...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
             `;
             document.body.appendChild(modal);
+
+            document.getElementById('ycCloseAdminBtn').onclick = () => modal.remove();
+            document.getElementById('ycExportJsonBtn').onclick = () => {
+                const exportBundle = {
+                    exportedAt: new Date().toISOString(),
+                    users: adminCachedAccounts,
+                    pharmacies: adminCachedPharmacies
+                };
+                const blob = new Blob([JSON.stringify(exportBundle, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `nabdh_backup_${getTodayDateKey()}.json`;
+                a.click();
+                URL.revokeObjectURL(url);
+            };
+
+            await refreshAdminVaultData();
         }
 
-        function closeAdminDashboard() {
-            const existing = document.getElementById('ycAdminDashboardOverlay');
-            if (existing) existing.remove();
+        async function refreshAdminVaultData() {
+            try {
+                const [usersSnap, pharmSnap] = await Promise.all([
+                    withTimeout(getDocs(getPublicAccountsCollectionRef()), 5000),
+                    withTimeout(getDocs(getPharmaciesCollectionRef()), 5000)
+                ]);
+
+                const list = [];
+                usersSnap.forEach(docItem => list.push(docItem.data()));
+                adminCachedAccounts = list;
+
+                const pharmList = [];
+                pharmSnap.forEach(docItem => pharmList.push(docItem.data()));
+                adminCachedPharmacies = pharmList;
+
+                const totalMeds = list.reduce((sum, u) => sum + (Array.isArray(u.meds) ? u.meds.length : 0), 0);
+                const totalDoses = list.reduce((sum, u) => {
+                    if (!u.doseLogs) return sum;
+                    return sum + Object.values(u.doseLogs).reduce((s, dayObj) => s + Object.keys(dayObj || {}).length, 0);
+                }, 0);
+
+                document.getElementById('ycStatUsers').textContent = list.length;
+                document.getElementById('ycStatMeds').textContent = totalMeds;
+                document.getElementById('ycStatDoses').textContent = totalDoses;
+                document.getElementById('ycStatCloud').textContent = 'متصل بـ Firestore 🟢';
+                document.getElementById('ycPharmaciesCountBadge').textContent = `${pharmList.length} صيدليات`;
+
+                const tbody = document.getElementById('ycAdminUsersTable');
+                if (list.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-500">لا يوجد مستخدمون مسجلون بعد</td></tr>';
+                } else {
+                    tbody.innerHTML = list.map(u => `
+                        <tr class="hover:bg-slate-800/40">
+                            <td class="p-3 font-bold text-white">${escapeHtml(u.name || '--')}</td>
+                            <td class="p-3" dir="ltr">${escapeHtml(u.accountId || '--')}</td>
+                            <td class="p-3">${u.weight || '-'} كجم / ${u.height || '-'} سم</td>
+                            <td class="p-3">${escapeHtml((u.chronicDiseases || []).join('، '))}</td>
+                            <td class="p-3 font-bold text-amber-300" dir="ltr">${escapeHtml(u.pharmacyCode || '-')}</td>
+                            <td class="p-3 font-bold text-mint-400">${Array.isArray(u.meds) ? u.meds.length : 0}</td>
+                        </tr>
+                    `).join('');
+                }
+
+                const pharmTbody = document.getElementById('ycAdminPharmaciesTable');
+                if (pharmList.length === 0) {
+                    pharmTbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-slate-500">لا توجد طلبات صيدليات مسجلة بعد</td></tr>';
+                } else {
+                    pharmTbody.innerHTML = pharmList.map(p => {
+                        const referredCount = list.filter(u => u.pharmacyCode && u.pharmacyCode === p.code).length;
+                        const isApproved = p.status === 'approved' && p.code;
+                        return `
+                            <tr class="hover:bg-slate-800/40">
+                                <td class="p-3">
+                                    <div class="flex items-center gap-2">
+                                        ${p.logoDataUrl ? `<img src="${p.logoDataUrl}" class="w-7 h-7 rounded-lg object-cover bg-white">` : ''}
+                                        <div>
+                                            <span class="font-bold text-white block">${escapeHtml(p.pharmacyName)}</span>
+                                            <span class="text-[10px] text-slate-400">${escapeHtml(p.address || '')}</span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="p-3">
+                                    <span class="block text-slate-200">${escapeHtml(p.ownerName || '')}</span>
+                                    <span class="text-[11px] text-slate-400" dir="ltr">${escapeHtml(p.phone || '')}</span>
+                                </td>
+                                <td class="p-3 font-bold text-sky-400">${p.targetUsers || 0} مستخدم</td>
+                                <td class="p-3 font-black text-emerald-400">${referredCount} عميل</td>
+                                <td class="p-3">
+                                    ${isApproved
+                                        ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 font-black tracking-wider" dir="ltr">${escapeHtml(p.code)}</span>`
+                                        : `<span class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-300 font-bold">قيد المراجعة</span>`}
+                                </td>
+                                <td class="p-3">
+                                    ${isApproved
+                                        ? `<button type="button" onclick="copyPharmacyCode('${escapeHtml(p.code)}')" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-[11px]">نسخ الكود</button>`
+                                        : `<button type="button" onclick="approvePharmacyPartner('${escapeHtml(p.pharmacyKey)}')" class="px-3 py-1.5 rounded-xl bg-mint-600 hover:bg-mint-500 text-white font-extrabold text-[11px]">قبول وتوليد كود</button>`}
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            } catch (err) {
+                document.getElementById('ycStatCloud').textContent = 'تعذر الاتصال بالسحابة 🔴';
+            }
+        }
+
+        async function approvePharmacyPartner(pharmacyKey) {
+            const generatedCode = 'PH-' + Math.floor(1000 + Math.random() * 9000);
+            const target = adminCachedPharmacies.find(p => p.pharmacyKey === pharmacyKey);
+            if (!target) return;
+
+            const updated = {
+                ...target,
+                status: 'approved',
+                code: generatedCode,
+                approvedAt: new Date().toISOString()
+            };
+
+            fallbackMemoryPharmacies.set(pharmacyKey, updated);
+            await safeSetDoc(getPharmacyDocRef(pharmacyKey), updated, { merge: true });
+            showToast(`تم قبول ${target.pharmacyName} وتوليد الكود ${generatedCode} ✅`, 'success');
+            await refreshAdminVaultData();
         }
 
         // ============================================================================
-        // TOAST HELPER
+        // TOAST & UTILITIES
         // ============================================================================
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             if (!container) return;
 
             const colors = {
-                success: 'bg-emerald-600 text-white',
-                error: 'bg-rose-600 text-white',
-                info: 'bg-slate-800 text-white'
+                success: 'bg-mint-700 text-white border-mint-500',
+                error: 'bg-rose-600 text-white border-rose-400',
+                info: 'bg-slate-800 text-white border-slate-700'
             };
 
             const toast = document.createElement('div');
-            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold text-center transition-all duration-300 opacity-0 translate-y-[-8px]`;
+            toast.className = `px-4 py-3 rounded-2xl shadow-xl border text-xs font-extrabold text-center transition-all duration-300 ${colors[type] || colors.info}`;
             toast.textContent = message;
             container.appendChild(toast);
 
-            requestAnimationFrame(() => {
-                toast.classList.remove('opacity-0', 'translate-y-[-8px]');
-            });
-
             setTimeout(() => {
-                toast.classList.add('opacity-0');
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(-8px)';
                 setTimeout(() => toast.remove(), 300);
-            }, 3200);
+            }, 3500);
         }
 
-        // ============================================================================
-        // EXPOSE FUNCTIONS TO GLOBAL WINDOW FOR INLINE HANDLERS
-        // ============================================================================
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function getTodayDateKey() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        }
+
+        function formatTime12Ar(time24) {
+            if (!time24 || !time24.includes(':')) return '--:--';
+            const [hStr, mStr] = time24.split(':');
+            let h = parseInt(hStr, 10);
+            const period = h >= 12 ? 'م' : 'ص';
+            h = h % 12 || 12;
+            return `${String(h).padStart(2, '0')}:${mStr} ${period}`;
+        }
+
+        function startRealtimeDeviceClock() {
+            const updateClockAndCheckAlarms = () => {
+                const now = new Date();
+                const clockEl = document.getElementById('liveClockDisplay');
+                const dateEl = document.getElementById('headerDateDisplay');
+
+                if (clockEl) {
+                    clockEl.textContent = now.toLocaleTimeString('en-US', {
+                        hour12: true,
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit'
+                    });
+                }
+                if (dateEl) {
+                    dateEl.textContent = now.toLocaleDateString('ar-EG', {
+                        weekday: 'long',
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                    });
+                }
+
+                if (!currentUser) return;
+
+                updateNextDoseCountdown(now);
+
+                const todayKey = getTodayDateKey();
+                const todayLogs = doseLogs[todayKey] || {};
+                const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+                if (!activeAlarmDose) {
+                    for (const med of meds) {
+                        for (const t of (med.times || [])) {
+                            const doseKey = `${med.id}_${t}`;
+                            const triggerId = `${todayKey}_${doseKey}`;
+                            if (todayLogs[doseKey]) continue;
+
+                            const snoozeUntil = snoozedAlarms[doseKey];
+                            if (snoozeUntil && Date.now() >= snoozeUntil) {
+                                delete snoozedAlarms[doseKey];
+                                triggerLiveAlarm(med, t);
+                                break;
+                            }
+
+                            if (t === currentHHMM && !triggeredAlarmKeys.has(triggerId)) {
+                                triggeredAlarmKeys.add(triggerId);
+                                triggerLiveAlarm(med, t);
+                                break;
+                            }
+                        }
+                        if (activeAlarmDose) break;
+                    }
+                }
+            };
+
+            updateClockAndCheckAlarms();
+            setInterval(updateClockAndCheckAlarms, 1000);
+        }
+
+        // Expose Functions Globally for Inline HTML Handlers
         window.switchAuthTab = switchAuthTab;
         window.toggleSignupChronic = toggleSignupChronic;
-        window.handleLogin = handleLogin;
         window.handleSignup = handleSignup;
+        window.handleLogin = handleLogin;
         window.logoutUser = logoutUser;
         window.switchView = switchView;
         window.setDoseFilter = setDoseFilter;
@@ -1997,22 +2817,34 @@
         window.toggleProfileEditMode = toggleProfileEditMode;
         window.toggleEditChronic = toggleEditChronic;
         window.handleSaveProfileEdit = handleSaveProfileEdit;
-        window.saveAlarmTonePreference = saveAlarmTonePreference;
-        window.grantAllDevicePermissions = grantAllDevicePermissions;
-        window.closePermissionsWizard = closePermissionsWizard;
         window.snoozeActiveAlarm = snoozeActiveAlarm;
         window.confirmActiveAlarmDose = confirmActiveAlarmDose;
-        window.openAdminDashboard = openAdminDashboard;
-        window.closeAdminDashboard = closeAdminDashboard;
-        window.exportFullCloudBackupJSON = exportFullCloudBackupJSON;
+        window.saveAlarmTonePreference = saveAlarmTonePreference;
+        window.testVoiceReminderPreview = testVoiceReminderPreview;
+        window.grantAllDevicePermissions = grantAllDevicePermissions;
+        window.closePermissionsWizard = closePermissionsWizard;
+        window.exitPharmacyPortal = exitPharmacyPortal;
+        window.switchPharmacyTab = switchPharmacyTab;
+        window.previewPharmacyLogo = previewPharmacyLogo;
+        window.clearPharmacyLogo = clearPharmacyLogo;
+        window.handlePharmacySubmit = handlePharmacySubmit;
+        window.checkPharmacyStatusByPhone = checkPharmacyStatusByPhone;
+        window.copyPharmacyCode = copyPharmacyCode;
+        window.approvePharmacyPartner = approvePharmacyPartner;
 
-        // ============================================================================
-        // BOOTSTRAP APPLICATION
-        // ============================================================================
+        // Initialize Application on DOM Ready
         document.addEventListener('DOMContentLoaded', () => {
+            document.addEventListener('pointerdown', unlockAudioAndVoiceEngines, { once: true });
+            document.addEventListener('keydown', unlockAudioAndVoiceEngines, { once: true });
+
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+                window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+            }
             initModalControls();
             startRealtimeDeviceClock();
             setupSecretAdminTrigger();
+            setupPharmacyPortalRoute();
             restoreActiveSession();
         });
     </script>
