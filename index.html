@@ -778,19 +778,19 @@
         }
 
         function getPublicAccountDocRef(accountKey) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'nabdh_accounts', accountKey);
+            return doc(db, 'nabdh_accounts', accountKey);
         }
 
         function getBackupAccountDocRef(accountKey) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'nabdh_backups', accountKey);
+            return doc(db, 'nabdh_backups', accountKey);
         }
 
         function getPrivateSessionDocRef(sessionId) {
-            return doc(db, 'artifacts', appId, 'public', 'data', 'nabdh_sessions', sessionId);
+            return doc(db, 'nabdh_sessions', sessionId);
         }
 
         function getPublicAccountsCollectionRef() {
-            return collection(db, 'artifacts', appId, 'public', 'data', 'nabdh_accounts');
+            return collection(db, 'nabdh_accounts');
         }
 
         function showAuthScreen() {
