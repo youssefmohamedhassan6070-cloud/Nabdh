@@ -141,7 +141,7 @@
                     <label class="block text-xs font-extrabold text-slate-700 mb-1.5">كلمة المرور</label>
                     <input type="password" id="loginPass" required placeholder="••••••••" class="w-full px-4 py-3 rounded-2xl bg-cream-50 border border-slate-200 focus:border-mint-500 focus:bg-white outline-none text-sm font-semibold transition" dir="ltr">
                 </div>
-                <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-mint-600 to-teal-500 hover:from-mint-700 hover:to-teal-600 text-white font-extrabold text-sm shadow-lg shadow-mint-500/25 transition active:scale-[0.99]">
+                <button type="submit" id="loginSubmitBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-mint-600 to-teal-500 hover:from-mint-700 hover:to-teal-600 text-white font-extrabold text-sm shadow-lg shadow-mint-500/25 transition active:scale-[0.99]">
                     دخول لحسابي الآن
                 </button>
             </form>
@@ -216,7 +216,7 @@
                     </div>
                 </div>
 
-                <button type="submit" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-coral-500 to-orange-500 hover:from-coral-600 hover:to-orange-600 text-white font-extrabold text-sm shadow-lg shadow-coral-500/25 transition active:scale-[0.99]">
+                <button type="submit" id="signupSubmitBtn" class="w-full py-3.5 rounded-2xl bg-gradient-to-l from-coral-500 to-orange-500 hover:from-coral-600 hover:to-orange-600 text-white font-extrabold text-sm shadow-lg shadow-coral-500/25 transition active:scale-[0.99]">
                     إنشاء حسابي والبدء الآن
                 </button>
             </form>
@@ -709,12 +709,6 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import {
-            getAuth,
-            signInAnonymously,
-            signInWithCustomToken,
-            onAuthStateChanged
-        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import {
             getFirestore,
             doc,
             getDoc,
@@ -725,7 +719,7 @@
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // ============================================================================
-        // FIREBASE INITIALIZATION (NABDH-A143D) & DIRECT FIRESTORE PERSISTENCE
+        // FIREBASE INITIALIZATION (NABDH-A143D) - DIRECT FIRESTORE (NO AUTH NEEDED)
         // ============================================================================
         const appId = 'nabdh-a143d';
         const firebaseConfig = {
@@ -739,14 +733,28 @@
         };
 
         const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
         const db = getFirestore(app);
 
-        let firebaseAuthUser = null;
         let activeSessionAccountId = null;
         let unsubscribeProfileDoc = null;
-        let isAuthReady = false;
         let adminCachedAccounts = [];
+
+        function getOrCreateDeviceSessionId() {
+            const key = 'nabdh_device_session_id';
+            let id = null;
+            try {
+                id = sessionStorage.getItem(key);
+                if (!id) {
+                    id = 'dev_' + Math.random().toString(36).substring(2, 11) + '_' + Date.now();
+                    sessionStorage.setItem(key, id);
+                }
+            } catch (e) {
+                id = 'dev_fallback_' + Date.now();
+            }
+            return id;
+        }
+
+        const deviceSessionId = getOrCreateDeviceSessionId();
 
         // ============================================================================
         // APPLICATION STATE
@@ -755,293 +763,45 @@
         let meds = [];
         let doseLogs = {};
         let currentDoseFilter = 'all';
+        let alarmTonePref = 'gentle';
         let nextScheduledDose = null;
         let activeAlarmDose = null;
-        let triggeredAlarmKeys = new Set();
         let snoozedAlarms = {};
-        let alarmTonePref = 'gentle';
+        let triggeredAlarmKeys = new Set();
         let audioCtx = null;
 
         // ============================================================================
-        // INITIALIZATION & SECRET ADMIN SHORTCUT
+        // FIRESTORE COLLECTION & DOCUMENT HELPERS
         // ============================================================================
-        function registerDynamicManifest() {
-            try {
-                const manifest = {
-                    name: "نَبْض | مُذكّر الأدوية الذكي",
-                    short_name: "نَبْض",
-                    start_url: ".",
-                    display: "standalone",
-                    background_color: "#FDFBF7",
-                    theme_color: "#0D9488",
-                    dir: "rtl",
-                    lang: "ar"
-                };
-                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-                const manifestUrl = URL.createObjectURL(blob);
-                let link = document.querySelector('link[rel="manifest"]');
-                if (!link) {
-                    link = document.createElement('link');
-                    link.rel = 'manifest';
-                    document.head.appendChild(link);
-                }
-                link.href = manifestUrl;
-            } catch (e) {}
-        }
-
-        window.addEventListener('DOMContentLoaded', async () => {
-            registerDynamicManifest();
-            startRealtimeDeviceClock();
-            setupSecretAdminTrigger();
-            await initializeCloudAuth();
-        });
-
-        function setupSecretAdminTrigger() {
-            window.addEventListener('keydown', (e) => {
-                if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'Y' || e.key === 'y')) {
-                    e.preventDefault();
-                    promptAdminAccess();
-                }
-            });
-
-            if (window.location.hash === '#yc-vault') {
-                window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
-                setTimeout(() => promptAdminAccess(), 250);
-            }
-        }
-
-        // ============================================================================
-        // ULTRA-STEALTH ADMIN VAULT (DYNAMICALLY INJECTED ON SECRET TRIGGER ONLY)
-        // ============================================================================
-        const _0x5a2c = 'MjAyNg==';
-
-        function promptAdminAccess() {
-            if (document.getElementById('_yc_v_gate')) return;
-            const gate = document.createElement('div');
-            gate.id = '_yc_v_gate';
-            gate.className = 'fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4';
-            gate.innerHTML = `
-                <div class="bg-slate-900 text-white w-full max-w-xs rounded-[2rem] p-6 space-y-4 shadow-2xl border border-slate-800 text-center">
-                    <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center text-2xl font-black shadow-lg shadow-mint-500/20">Y</div>
-                    <div>
-                        <h4 class="font-display text-base font-black text-white">Y Creation Vault</h4>
-                        <p class="text-[11px] text-slate-400 font-semibold mt-1">أدخل مفتاح الوصول</p>
-                    </div>
-                    <form id="_yc_v_form" class="space-y-3">
-                        <input type="password" id="_yc_v_key" required placeholder="••••" class="w-full px-3.5 py-3 rounded-2xl bg-slate-950 border border-slate-700 text-center text-lg font-black tracking-widest text-white outline-none focus:border-mint-500" dir="ltr">
-                        <div class="grid grid-cols-2 gap-2.5">
-                            <button type="button" id="_yc_v_cancel" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">إلغاء</button>
-                            <button type="submit" class="py-2.5 rounded-xl bg-gradient-to-l from-mint-600 to-teal-500 text-white font-extrabold text-xs shadow-md transition">دخول</button>
-                        </div>
-                    </form>
-                </div>
-            `;
-            document.body.appendChild(gate);
-            const inp = document.getElementById('_yc_v_key');
-            setTimeout(() => inp && inp.focus(), 60);
-
-            document.getElementById('_yc_v_cancel').onclick = () => gate.remove();
-            document.getElementById('_yc_v_form').onsubmit = async (e) => {
-                e.preventDefault();
-                if (btoa(inp.value.trim()) !== _0x5a2c) {
-                    gate.remove();
-                    return;
-                }
-                gate.remove();
-                await openAdminDashboard();
-            };
-        }
-
-        async function openAdminDashboard() {
-            closeAdminDashboard();
-            const dash = document.createElement('div');
-            dash.id = '_yc_v_panel';
-            dash.className = 'fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-3 sm:p-5';
-            dash.innerHTML = `
-                <div class="bg-slate-900 text-slate-100 w-full max-w-5xl rounded-[2rem] shadow-2xl border border-slate-800 max-h-[92vh] overflow-hidden flex flex-col">
-                    <div class="bg-gradient-to-l from-slate-900 via-slate-800 to-slate-900 border-b border-slate-800 px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-3">
-                        <div class="flex items-center gap-3.5">
-                            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center text-xl font-black shadow-lg shadow-mint-500/25">Y</div>
-                            <div>
-                                <div class="flex items-center gap-2">
-                                    <h3 class="font-display font-black text-base sm:text-lg text-white">مركز قيادة Y Creation</h3>
-                                    <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-[10px] font-extrabold">Live Firestore</span>
-                                </div>
-                                <p class="text-[11px] text-slate-400 font-semibold">تحليلات المستخدمين الحية والنسخ الاحتياطي السحابي</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="openAdminDashboard()" title="تحديث" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 flex items-center justify-center transition"><i class="fa-solid fa-rotate text-xs"></i></button>
-                            <button type="button" onclick="exportFullCloudBackupJSON()" class="px-4 py-2 rounded-xl bg-gradient-to-l from-mint-600 to-teal-500 hover:from-mint-500 hover:to-teal-400 text-white font-extrabold text-xs flex items-center gap-2 shadow-lg shadow-mint-600/20 transition"><i class="fa-solid fa-cloud-arrow-down"></i><span>تصدير Backup</span></button>
-                            <button type="button" onclick="closeAdminDashboard()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 border border-slate-700 flex items-center justify-center transition"><i class="fa-solid fa-xmark"></i></button>
-                        </div>
-                    </div>
-                    <div class="p-5 sm:p-7 overflow-y-auto space-y-6">
-                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                            <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
-                                <div><span class="text-[11px] font-bold text-slate-400 block">إجمالي المستخدمين</span><span id="adminTotalUsers" class="font-display text-2xl sm:text-3xl font-black text-white tabular-nums mt-1 block">0</span></div>
-                                <div class="w-11 h-11 rounded-2xl bg-mint-500/15 text-mint-400 flex items-center justify-center text-lg"><i class="fa-solid fa-users"></i></div>
-                            </div>
-                            <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
-                                <div><span class="text-[11px] font-bold text-slate-400 block">الأدوية المسجلة</span><span id="adminTotalMeds" class="font-display text-2xl sm:text-3xl font-black text-sky-400 tabular-nums mt-1 block">0</span></div>
-                                <div class="w-11 h-11 rounded-2xl bg-sky-500/15 text-sky-400 flex items-center justify-center text-lg"><i class="fa-solid fa-capsules"></i></div>
-                            </div>
-                            <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
-                                <div><span class="text-[11px] font-bold text-slate-400 block">الجرعات المؤكدة</span><span id="adminTotalDoses" class="font-display text-2xl sm:text-3xl font-black text-amber-400 tabular-nums mt-1 block">0</span></div>
-                                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-lg"><i class="fa-solid fa-circle-check"></i></div>
-                            </div>
-                            <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-between">
-                                <div><span class="text-[11px] font-bold text-slate-400 block">آخر مزامنة</span><span id="adminLastSyncTime" class="font-display text-sm sm:text-base font-black text-emerald-400 mt-2 block tabular-nums" dir="ltr">--</span></div>
-                                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg"><i class="fa-solid fa-server"></i></div>
-                            </div>
-                        </div>
-                        <div class="overflow-x-auto rounded-2xl border border-slate-800 bg-slate-950/50">
-                            <table class="w-full text-right text-xs">
-                                <thead class="bg-slate-800/90 text-slate-300 font-extrabold border-b border-slate-700">
-                                    <tr>
-                                        <th class="py-3.5 px-4">#</th>
-                                        <th class="py-3.5 px-4">الاسم الكامل</th>
-                                        <th class="py-3.5 px-4">الحساب</th>
-                                        <th class="py-3.5 px-4">الوزن / الطول</th>
-                                        <th class="py-3.5 px-4">الحالة الصحية</th>
-                                        <th class="py-3.5 px-4">الأدوية</th>
-                                        <th class="py-3.5 px-4">الجرعات</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="adminUsersTableBody" class="divide-y divide-slate-800/80 font-semibold text-slate-300">
-                                    <tr><td colspan="7" class="py-8 text-center text-slate-500">جاري تحميل البيانات...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            `;
-            document.body.appendChild(dash);
-
-            const tbody = document.getElementById('adminUsersTableBody');
-            const list = [];
-            let totalMeds = 0;
-            let totalDoses = 0;
-
-            try {
-                await ensureFirebaseAuth();
-                const accountsCol = collection(db, 'nabdh_accounts');
-                const snap = await getDocs(accountsCol);
-                snap.forEach((docItem) => {
-                    const u = docItem.data();
-                    const uMeds = Array.isArray(u.meds) ? u.meds : [];
-                    let uDosesCount = 0;
-                    if (u.doseLogs && typeof u.doseLogs === 'object') {
-                        Object.values(u.doseLogs).forEach(dayMap => {
-                            if (dayMap && typeof dayMap === 'object') uDosesCount += Object.keys(dayMap).length;
-                        });
-                    }
-                    totalMeds += uMeds.length;
-                    totalDoses += uDosesCount;
-                    list.push({ ...u, _medsCount: uMeds.length, _dosesCount: uDosesCount });
-                });
-            } catch (err) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-rose-400">تعذر الاتصال بـ Firestore: ${err.message}</td></tr>`;
-                return;
-            }
-
-            list.sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-            adminCachedAccounts = list;
-
-            document.getElementById('adminTotalUsers').textContent = list.length;
-            document.getElementById('adminTotalMeds').textContent = totalMeds;
-            document.getElementById('adminTotalDoses').textContent = totalDoses;
-            document.getElementById('adminLastSyncTime').textContent = new Date().toLocaleTimeString('en-GB');
-
-            if (list.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">لا يوجد مستخدمون مسجلون في Firestore حتى الآن</td></tr>';
-                return;
-            }
-
-            tbody.innerHTML = list.map((u, idx) => {
-                const chronic = Array.isArray(u.chronicDiseases) ? u.chronicDiseases.join('، ') : 'لا يوجد';
-                return `
-                    <tr class="hover:bg-slate-800/50 transition">
-                        <td class="py-3.5 px-4 font-black text-slate-500 tabular-nums">${idx + 1}</td>
-                        <td class="py-3.5 px-4 font-black text-white">${u.name || '--'}</td>
-                        <td class="py-3.5 px-4 text-slate-400 tabular-nums" dir="ltr">${u.id || '--'}</td>
-                        <td class="py-3.5 px-4 tabular-nums text-slate-300">${u.weight || '--'} كجم / ${u.height || '--'} سم</td>
-                        <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-lg bg-mint-500/15 text-mint-300 border border-mint-500/20 font-bold">${chronic}</span></td>
-                        <td class="py-3.5 px-4 font-black text-sky-400 tabular-nums">${u._medsCount}</td>
-                        <td class="py-3.5 px-4 font-black text-emerald-400 tabular-nums">${u._dosesCount}</td>
-                    </tr>
-                `;
-            }).join('');
-        }
-
-        function closeAdminDashboard() {
-            const panel = document.getElementById('_yc_v_panel');
-            if (panel) panel.remove();
-        }
-
-        async function ensureFirebaseAuth() {
-            if (auth.currentUser) {
-                firebaseAuthUser = auth.currentUser;
-                return auth.currentUser;
-            }
-            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                firebaseAuthUser = cred.user;
-                return cred.user;
-            }
-            const cred = await signInAnonymously(auth);
-            firebaseAuthUser = cred.user;
-            return cred.user;
-        }
-
-        async function initializeCloudAuth() {
-            onAuthStateChanged(auth, async (user) => {
-                firebaseAuthUser = user;
-                isAuthReady = true;
-                if (user) {
-                    try {
-                        const sessionSnap = await getDoc(getPrivateSessionDocRef(user.uid));
-                        if (sessionSnap.exists() && sessionSnap.data().accountKey) {
-                            subscribeToCloudAccount(sessionSnap.data().accountKey);
-                            return;
-                        }
-                    } catch (err) {}
-                }
-                showAuthScreen();
-            });
-
-            try {
-                await ensureFirebaseAuth();
-            } catch (authErr) {
-                isAuthReady = true;
-                showAuthScreen();
-                showToast('يرجى تفعيل Anonymous Auth في مشروع Firebase nabdh-a143d', 'warning');
-            }
+        function sanitizeAccountKey(raw) {
+            return String(raw || '').trim().toLowerCase().replace(/[^a-z0-9@._-]/g, '_');
         }
 
         function getPublicAccountDocRef(accountKey) {
-            return doc(db, 'nabdh_accounts', accountKey);
+            return doc(db, 'artifacts', appId, 'public', 'data', 'nabdh_accounts', accountKey);
         }
 
         function getBackupAccountDocRef(accountKey) {
-            return doc(db, 'nabdh_backups', accountKey);
+            return doc(db, 'artifacts', appId, 'public', 'data', 'nabdh_backups', accountKey);
         }
 
-        function getPrivateSessionDocRef(uid) {
-            return doc(db, 'nabdh_sessions', uid);
+        function getPrivateSessionDocRef(sessionId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'nabdh_sessions', sessionId);
         }
 
-        function sanitizeAccountKey(rawId) {
-            return String(rawId || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '_');
+        function getPublicAccountsCollectionRef() {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'nabdh_accounts');
         }
 
         function showAuthScreen() {
+            currentUser = null;
+            meds = [];
+            doseLogs = {};
+            activeSessionAccountId = null;
             if (unsubscribeProfileDoc) {
                 unsubscribeProfileDoc();
                 unsubscribeProfileDoc = null;
             }
-            activeSessionAccountId = null;
-            currentUser = null;
             document.getElementById('appWorkspace').classList.add('hidden');
             document.getElementById('authScreen').classList.remove('hidden');
         }
@@ -1049,37 +809,40 @@
         function enterWorkspace() {
             document.getElementById('authScreen').classList.add('hidden');
             document.getElementById('appWorkspace').classList.remove('hidden');
-            initModalControls();
             renderWorkspace();
             checkAndPromptPermissions();
         }
 
+        async function restoreActiveSession() {
+            try {
+                const sessionSnap = await getDoc(getPrivateSessionDocRef(deviceSessionId));
+                if (sessionSnap.exists() && sessionSnap.data().accountKey) {
+                    subscribeToCloudAccount(sessionSnap.data().accountKey);
+                    return;
+                }
+            } catch (e) {}
+            showAuthScreen();
+        }
+
         function subscribeToCloudAccount(accountKey) {
-            if (!db) return;
             if (unsubscribeProfileDoc) {
                 unsubscribeProfileDoc();
                 unsubscribeProfileDoc = null;
             }
-
             activeSessionAccountId = accountKey;
-            const accountRef = getPublicAccountDocRef(accountKey);
 
             unsubscribeProfileDoc = onSnapshot(
-                accountRef,
+                getPublicAccountDocRef(accountKey),
                 async (docSnap) => {
                     if (docSnap.exists()) {
                         const data = docSnap.data();
-                        currentUser = {
-                            ...data,
-                            chronicDiseases: Array.isArray(data.chronicDiseases) ? data.chronicDiseases : ['لا يوجد'],
-                            meds: Array.isArray(data.meds) ? data.meds : [],
-                            doseLogs: data.doseLogs && typeof data.doseLogs === 'object' ? data.doseLogs : {}
-                        };
-                        if (currentUser.alarmTonePref) {
-                            alarmTonePref = currentUser.alarmTonePref;
-                        }
-                        loadUserMedData();
-                        if (document.getElementById('appWorkspace').classList.contains('hidden')) {
+                        currentUser = data;
+                        meds = Array.isArray(data.meds) ? data.meds : [];
+                        doseLogs = data.doseLogs && typeof data.doseLogs === 'object' ? data.doseLogs : {};
+                        alarmTonePref = data.alarmTonePref || 'gentle';
+
+                        const wasAuthVisible = !document.getElementById('authScreen').classList.contains('hidden');
+                        if (wasAuthVisible) {
                             enterWorkspace();
                         } else {
                             renderWorkspace();
@@ -1088,128 +851,81 @@
                         try {
                             const backupSnap = await getDoc(getBackupAccountDocRef(accountKey));
                             if (backupSnap.exists()) {
-                                await setDoc(accountRef, backupSnap.data());
-                                return;
+                                const backupData = backupSnap.data();
+                                await setDoc(getPublicAccountDocRef(accountKey), backupData);
+                            } else {
+                                showAuthScreen();
                             }
-                        } catch (backupErr) {}
-                        showAuthScreen();
+                        } catch (e) {
+                            showAuthScreen();
+                        }
                     }
                 },
                 (err) => {
-                    showToast('خطأ في قراءة البيانات من Firestore: ' + err.message, 'error');
+                    showToast('تعذر الاتصال بقاعدة البيانات: ' + err.message, 'error');
                 }
             );
         }
 
-        function loadUserMedData() {
-            if (!currentUser) return;
-            meds = Array.isArray(currentUser.meds) ? currentUser.meds : [];
-            doseLogs = currentUser.doseLogs && typeof currentUser.doseLogs === 'object' ? currentUser.doseLogs : {};
+        async function syncAccountToCloud(accountPayload) {
+            if (!accountPayload || !accountPayload.accountKey) return;
+            const key = accountPayload.accountKey;
+            const enriched = {
+                ...accountPayload,
+                updatedAt: new Date().toISOString()
+            };
+            await setDoc(getPublicAccountDocRef(key), enriched, { merge: true });
+            await setDoc(getBackupAccountDocRef(key), {
+                ...enriched,
+                backupAt: new Date().toISOString()
+            }, { merge: true });
         }
 
+        async function saveUserMedData() {
+            if (!currentUser || !activeSessionAccountId) return;
+            currentUser.meds = meds;
+            currentUser.doseLogs = doseLogs;
+            currentUser.alarmTonePref = alarmTonePref;
+            try {
+                await syncAccountToCloud(currentUser);
+            } catch (err) {
+                showToast('تعذر حفظ التعديلات سحابياً: ' + err.message, 'error');
+            }
+        }
+
+        // ============================================================================
+        // AUTHENTICATION HANDLERS (LOGIN / SIGNUP / LOGOUT)
+        // ============================================================================
         function switchAuthTab(tab) {
             const loginForm = document.getElementById('loginForm');
             const signupForm = document.getElementById('signupForm');
-            const tabLogin = document.getElementById('tabLoginBtn');
-            const tabSignup = document.getElementById('tabSignupBtn');
+            const tabLoginBtn = document.getElementById('tabLoginBtn');
+            const tabSignupBtn = document.getElementById('tabSignupBtn');
 
             if (tab === 'login') {
                 loginForm.classList.remove('hidden');
                 signupForm.classList.add('hidden');
-                tabLogin.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-mint-700 shadow-sm';
-                tabSignup.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800';
+                tabLoginBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-mint-700 shadow-sm';
+                tabSignupBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800';
             } else {
-                signupForm.classList.remove('hidden');
                 loginForm.classList.add('hidden');
-                tabSignup.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-mint-700 shadow-sm';
-                tabLogin.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800';
+                signupForm.classList.remove('hidden');
+                tabSignupBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all bg-white text-coral-600 shadow-sm';
+                tabLoginBtn.className = 'py-2.5 rounded-xl text-xs font-extrabold transition-all text-slate-500 hover:text-slate-800';
             }
         }
 
         function toggleSignupChronic(btn) {
-            const val = btn.dataset.val;
-            const allBtns = document.querySelectorAll('.chronic-chip');
+            const val = btn.getAttribute('data-val');
+            const allBtns = document.querySelectorAll('#signupChronicContainer .chronic-chip');
             if (val === 'لا يوجد') {
                 allBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
             } else {
                 allBtns.forEach(b => {
-                    if (b.dataset.val === 'لا يوجد') b.classList.remove('active');
+                    if (b.getAttribute('data-val') === 'لا يوجد') b.classList.remove('active');
                 });
                 btn.classList.toggle('active');
-            }
-        }
-
-        async function handleSignup(e) {
-            e.preventDefault();
-            const name = document.getElementById('signupName').value.trim();
-            const rawId = document.getElementById('signupId').value.trim();
-            const pass = document.getElementById('signupPass').value;
-            const weight = parseFloat(document.getElementById('signupWeight').value);
-            const height = parseFloat(document.getElementById('signupHeight').value);
-            const age = document.getElementById('signupAge').value ? parseInt(document.getElementById('signupAge').value, 10) : null;
-            const blood = document.getElementById('signupBlood').value || '';
-            const extraChronic = document.getElementById('signupExtraChronic').value.trim();
-            const allergies = document.getElementById('signupAllergies').value.trim();
-
-            const selectedChronic = Array.from(document.querySelectorAll('.chronic-chip.active')).map(b => b.dataset.val);
-            if (extraChronic && !selectedChronic.includes('لا يوجد')) {
-                selectedChronic.push(extraChronic);
-            }
-
-            if (!name || !rawId || !pass || !weight || !height) {
-                showToast('يرجى استكمال الحقول الإلزامية (الاسم، الحساب، الوزن، الطول)', 'error');
-                return;
-            }
-            if (selectedChronic.length === 0) {
-                showToast('يرجى اختيار حالة واحدة على الأقل في الأمراض المزمنة أو "لا يوجد"', 'error');
-                return;
-            }
-
-            const accountKey = sanitizeAccountKey(rawId);
-            const newUser = {
-                accountKey,
-                id: rawId,
-                password: pass,
-                name,
-                weight,
-                height,
-                age,
-                blood,
-                chronicDiseases: selectedChronic,
-                allergies,
-                meds: [],
-                doseLogs: {},
-                alarmTonePref: 'gentle',
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            };
-
-            try {
-                const userAuth = await ensureFirebaseAuth();
-                const accountRef = getPublicAccountDocRef(accountKey);
-                const existing = await getDoc(accountRef);
-                if (existing.exists()) {
-                    showToast('هذا الحساب مسجل بالفعل، يمكنك تسجيل الدخول مباشرة', 'warning');
-                    switchAuthTab('login');
-                    document.getElementById('loginId').value = rawId;
-                    return;
-                }
-
-                await setDoc(accountRef, newUser);
-                await setDoc(getBackupAccountDocRef(accountKey), {
-                    ...newUser,
-                    backupCreatedAt: new Date().toISOString()
-                });
-                await setDoc(getPrivateSessionDocRef(userAuth.uid), {
-                    accountKey,
-                    loggedInAt: new Date().toISOString()
-                });
-
-                subscribeToCloudAccount(accountKey);
-                showToast(`أهلاً بك يا ${name} في نَبْض! تم الحفظ في السحابة ✅`, 'success');
-            } catch (err) {
-                showToast('فشل الحفظ في Firebase Firestore: تأكد من تفعيل Anonymous Auth وقواعد Rules', 'error');
             }
         }
 
@@ -1219,70 +935,132 @@
             const pass = document.getElementById('loginPass').value;
             const accountKey = sanitizeAccountKey(rawId);
 
+            if (!accountKey || !pass) return;
+
+            const btn = document.getElementById('loginSubmitBtn');
+            btn.disabled = true;
+            btn.textContent = 'جاري التحقق والدخول...';
+
             try {
-                const userAuth = await ensureFirebaseAuth();
                 let snap = await getDoc(getPublicAccountDocRef(accountKey));
                 if (!snap.exists()) {
                     snap = await getDoc(getBackupAccountDocRef(accountKey));
                 }
+
                 if (!snap.exists()) {
-                    showToast('لا يوجد حساب مسجل بهذه البيانات في قاعدة البيانات', 'error');
+                    showToast('الحساب غير موجود، يرجى إنشاء حساب جديد أولاً', 'error');
+                    btn.disabled = false;
+                    btn.textContent = 'دخول لحسابي الآن';
                     return;
                 }
 
-                const userData = snap.data();
-                if (userData.password !== pass) {
+                const accountData = snap.data();
+                if (accountData.password !== pass) {
                     showToast('كلمة المرور غير صحيحة', 'error');
+                    btn.disabled = false;
+                    btn.textContent = 'دخول لحسابي الآن';
                     return;
                 }
 
-                await setDoc(getPrivateSessionDocRef(userAuth.uid), {
+                await setDoc(getPrivateSessionDocRef(deviceSessionId), {
                     accountKey,
                     loggedInAt: new Date().toISOString()
                 });
+
+                showToast('أهلاً بعودتك يا ' + accountData.name + ' 💚', 'success');
                 subscribeToCloudAccount(accountKey);
-                showToast(`مرحباً بعودتك يا ${userData.name}!`, 'success');
             } catch (err) {
-                showToast('تعذر تسجيل الدخول عبر Firebase: تأكد من تفعيل Anonymous Auth وقواعد Rules', 'error');
+                showToast('خطأ في الاتصال بـ Firestore: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'دخول لحسابي الآن';
+            }
+        }
+
+        async function handleSignup(e) {
+            e.preventDefault();
+            const name = document.getElementById('signupName').value.trim();
+            const rawId = document.getElementById('signupId').value.trim();
+            const password = document.getElementById('signupPass').value;
+            const weight = parseFloat(document.getElementById('signupWeight').value);
+            const height = parseFloat(document.getElementById('signupHeight').value);
+            const age = document.getElementById('signupAge').value ? parseInt(document.getElementById('signupAge').value, 10) : null;
+            const bloodType = document.getElementById('signupBlood').value;
+            const extraChronic = document.getElementById('signupExtraChronic').value.trim();
+            const allergies = document.getElementById('signupAllergies').value.trim();
+
+            const selectedChronic = Array.from(document.querySelectorAll('#signupChronicContainer .chronic-chip.active'))
+                .map(b => b.getAttribute('data-val'));
+
+            if (extraChronic && !selectedChronic.includes(extraChronic)) {
+                selectedChronic.push(extraChronic);
+            }
+
+            if (selectedChronic.length === 0) {
+                showToast('يرجى تحديد الحالة الصحية أو اختيار "لا يوجد"', 'error');
+                return;
+            }
+
+            const accountKey = sanitizeAccountKey(rawId);
+            const btn = document.getElementById('signupSubmitBtn');
+            btn.disabled = true;
+            btn.textContent = 'جاري إنشاء الحساب السحابي...';
+
+            try {
+                const existingSnap = await getDoc(getPublicAccountDocRef(accountKey));
+                if (existingSnap.exists()) {
+                    showToast('هذا الهاتف أو البريد مسجل بالفعل، قم بتسجيل الدخول', 'error');
+                    btn.disabled = false;
+                    btn.textContent = 'إنشاء حسابي والبدء الآن';
+                    return;
+                }
+
+                const newAccount = {
+                    accountKey,
+                    id: rawId,
+                    name,
+                    password,
+                    weight,
+                    height,
+                    age,
+                    bloodType,
+                    chronicDiseases: selectedChronic,
+                    allergies,
+                    meds: [],
+                    doseLogs: {},
+                    alarmTonePref: 'gentle',
+                    createdAt: new Date().toISOString()
+                };
+
+                await syncAccountToCloud(newAccount);
+                await setDoc(getPrivateSessionDocRef(deviceSessionId), {
+                    accountKey,
+                    loggedInAt: new Date().toISOString()
+                });
+
+                showToast('تم إنشاء حسابك وحفظ بياناتك بنجاح! 🎉', 'success');
+                subscribeToCloudAccount(accountKey);
+            } catch (err) {
+                showToast('تعذر إنشاء الحساب في Firestore: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'إنشاء حسابي والبدء الآن';
             }
         }
 
         async function logoutUser() {
-            if (firebaseAuthUser) {
-                try {
-                    await setDoc(getPrivateSessionDocRef(firebaseAuthUser.uid), {
-                        accountKey: null,
-                        loggedOutAt: new Date().toISOString()
-                    });
-                } catch (err) {}
-            }
-            showAuthScreen();
-            showToast('تم تسجيل الخروج بأمان', 'info');
-        }
-
-        async function saveAllData() {
-            if (!currentUser || !activeSessionAccountId) return;
-            currentUser.meds = meds;
-            currentUser.doseLogs = doseLogs;
-            currentUser.alarmTonePref = alarmTonePref;
-            currentUser.updatedAt = new Date().toISOString();
-
             try {
-                await ensureFirebaseAuth();
-                await Promise.all([
-                    setDoc(getPublicAccountDocRef(activeSessionAccountId), currentUser, { merge: true }),
-                    setDoc(getBackupAccountDocRef(activeSessionAccountId), {
-                        ...currentUser,
-                        lastBackupAt: new Date().toISOString()
-                    }, { merge: true })
-                ]);
-            } catch (err) {
-                showToast('تعذر حفظ التعديلات في Firestore: ' + err.message, 'error');
-            }
+                await setDoc(getPrivateSessionDocRef(deviceSessionId), {
+                    accountKey: null,
+                    loggedOutAt: new Date().toISOString()
+                });
+            } catch (e) {}
+            showAuthScreen();
+            showToast('تم تسجيل الخروج بنجاح', 'info');
         }
 
         // ============================================================================
-        // REAL-TIME DEVICE CLOCK, PERMISSIONS & ALARM ENGINE
+        // DEVICE CLOCK, PERMISSIONS & LIVE ALARM ENGINE
         // ============================================================================
         function formatDateKey(dateObj) {
             const y = dateObj.getFullYear();
@@ -1308,10 +1086,10 @@
 
                 if (clockEl) {
                     clockEl.textContent = now.toLocaleTimeString('en-US', {
-                        hour12: true,
                         hour: '2-digit',
                         minute: '2-digit',
-                        second: '2-digit'
+                        second: '2-digit',
+                        hour12: true
                     });
                 }
                 if (dateEl) {
@@ -1323,9 +1101,9 @@
                     });
                 }
 
-                if (currentUser && meds.length > 0) {
-                    checkDueAlarms(now);
-                    updateNextDoseCountdown(now);
+                if (currentUser) {
+                    updateNextDoseHero(now);
+                    checkScheduledAlarms(now);
                 }
             };
             updateClock();
@@ -1337,19 +1115,20 @@
             if (!banner) return;
             if ('Notification' in window && Notification.permission === 'default') {
                 banner.classList.remove('hidden');
-            } else {
-                banner.classList.add('hidden');
             }
         }
 
         async function grantAllDevicePermissions() {
             try {
-                if ('Notification' in window && Notification.permission !== 'granted') {
+                if ('Notification' in window) {
                     await Notification.requestPermission();
                 }
-                playAlarmChime(alarmTonePref);
+                if ('geolocation' in navigator) {
+                    navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 4000 });
+                }
+                playAlarmSound('gentle');
                 closePermissionsWizard();
-                showToast('تم تفعيل التنبيهات الصوتية بنجاح ✅', 'success');
+                showToast('تم تفعيل أذونات التنبيهات والصوت بنجاح 🔔', 'success');
             } catch (e) {
                 closePermissionsWizard();
             }
@@ -1360,22 +1139,23 @@
             if (banner) banner.classList.add('hidden');
         }
 
-        function playAlarmChime(tone = 'gentle') {
+        function playAlarmSound(tone = alarmTonePref) {
             try {
                 if (!audioCtx) {
                     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 }
-                if (audioCtx.state === 'suspended') audioCtx.resume();
-
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
                 const now = audioCtx.currentTime;
-                const notes = tone === 'urgent' ? [880, 1046, 880, 1046] : tone === 'chime' ? [659, 880] : [523.25, 659.25, 783.99];
-                notes.forEach((freq, idx) => {
+                const freqs = tone === 'urgent' ? [880, 1100, 880, 1100] : tone === 'chime' ? [660, 880] : [523.25, 659.25, 783.99];
+                freqs.forEach((f, idx) => {
                     const osc = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
-                    osc.type = tone === 'urgent' ? 'triangle' : 'sine';
-                    osc.frequency.setValueAtTime(freq, now + idx * 0.22);
+                    osc.type = tone === 'urgent' ? 'square' : 'sine';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.22);
                     gain.gain.setValueAtTime(0.001, now + idx * 0.22);
-                    gain.gain.exponentialRampToValueAtTime(0.22, now + idx * 0.22 + 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.2, now + idx * 0.22 + 0.04);
                     gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.22 + 0.2);
                     osc.connect(gain);
                     gain.connect(audioCtx.destination);
@@ -1385,65 +1165,85 @@
             } catch (e) {}
         }
 
-        function checkDueAlarms(now) {
+        function checkScheduledAlarms(now) {
             const todayKey = formatDateKey(now);
-            const currentHHMM = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+            const hh = String(now.getHours()).padStart(2, '0');
+            const mm = String(now.getMinutes()).padStart(2, '0');
+            const currentHHMM = `${hh}:${mm}`;
             const nowMs = now.getTime();
 
-            for (const med of meds) {
-                const times = Array.isArray(med.times) ? med.times : [];
-                for (const t of times) {
-                    const doseId = `${med.id}_${t}`;
-                    const isTaken = Boolean(doseLogs[todayKey] && doseLogs[todayKey][doseId]);
-                    if (isTaken) continue;
+            meds.forEach(med => {
+                (med.times || []).forEach(t => {
+                    const doseKey = `${med.id}_${t}`;
+                    const isTaken = Boolean(doseLogs[todayKey] && doseLogs[todayKey][doseKey]);
+                    if (isTaken) return;
 
-                    const snoozeUntil = snoozedAlarms[doseId];
-                    const alarmKey = `${todayKey}_${doseId}_${currentHHMM}`;
+                    const snoozeUntil = snoozedAlarms[doseKey];
+                    const isSnoozeDue = snoozeUntil && nowMs >= snoozeUntil && nowMs - snoozeUntil < 55000;
+                    const triggerUniqueId = `${todayKey}_${doseKey}_${isSnoozeDue ? 'snooze' : currentHHMM}`;
 
-                    if ((t === currentHHMM || (snoozeUntil && nowMs >= snoozeUntil)) && !triggeredAlarmKeys.has(alarmKey)) {
-                        triggeredAlarmKeys.add(alarmKey);
-                        delete snoozedAlarms[doseId];
-                        triggerLiveAlarm(med, t, doseId);
-                        break;
+                    if ((t === currentHHMM || isSnoozeDue) && !triggeredAlarmKeys.has(triggerUniqueId)) {
+                        triggeredAlarmKeys.add(triggerUniqueId);
+                        delete snoozedAlarms[doseKey];
+                        triggerLiveAlarm(med, t);
                     }
-                }
-            }
+                });
+            });
         }
 
-        function triggerLiveAlarm(med, timeStr, doseId) {
-            activeAlarmDose = { med, timeStr, doseId };
+        function triggerLiveAlarm(med, timeStr) {
+            activeAlarmDose = { medId: med.id, time: timeStr };
             document.getElementById('alarmMedName').textContent = med.name;
             document.getElementById('alarmMedDetails').textContent = `${med.doseAmount} ${med.formType} • ${med.instructions} (${formatTime12Ar(timeStr)})`;
             document.getElementById('alarmOverlay').classList.remove('hidden');
-            playAlarmChime(alarmTonePref);
+            playAlarmSound(alarmTonePref);
 
             if ('Notification' in window && Notification.permission === 'granted') {
-                try {
-                    new Notification(`موعد دواء: ${med.name}`, {
-                        body: `${med.doseAmount} ${med.formType} - ${med.instructions}`
-                    });
-                } catch (e) {}
+                new Notification('نَبْض | حان موعد الدواء', {
+                    body: `${med.name} - ${med.doseAmount} ${med.formType} (${med.instructions})`
+                });
             }
         }
 
-        async function confirmActiveAlarmDose() {
-            if (!activeAlarmDose) return;
-            const { med, timeStr } = activeAlarmDose;
-            document.getElementById('alarmOverlay').classList.add('hidden');
+        function snoozeActiveAlarm() {
+            if (activeAlarmDose) {
+                const doseKey = `${activeAlarmDose.medId}_${activeAlarmDose.time}`;
+                snoozedAlarms[doseKey] = Date.now() + 10 * 60 * 1000;
+                showToast('تم تأجيل التنبيه 10 دقائق ⏰', 'info');
+            }
             activeAlarmDose = null;
-            await toggleDoseRecord(med.id, timeStr, true);
+            document.getElementById('alarmOverlay').classList.add('hidden');
         }
 
-        function snoozeActiveAlarm() {
-            if (!activeAlarmDose) return;
-            snoozedAlarms[activeAlarmDose.doseId] = Date.now() + 10 * 60 * 1000;
-            document.getElementById('alarmOverlay').classList.add('hidden');
+        async function confirmActiveAlarmDose() {
+            if (activeAlarmDose) {
+                await toggleDoseRecord(activeAlarmDose.medId, activeAlarmDose.time, true);
+            }
             activeAlarmDose = null;
-            showToast('تم تأجيل التنبيه لمدة 10 دقائق', 'info');
+            document.getElementById('alarmOverlay').classList.add('hidden');
+        }
+
+        function saveAlarmTonePreference(tone) {
+            alarmTonePref = tone;
+            playAlarmSound(tone);
+            updateToneButtonsUI();
+            saveUserMedData();
+            showToast('تم تحديث نغمة المنبه وحفظها 🎵', 'success');
+        }
+
+        function updateToneButtonsUI() {
+            document.querySelectorAll('.tone-btn').forEach(btn => {
+                const t = btn.getAttribute('data-tone');
+                if (t === alarmTonePref) {
+                    btn.className = 'tone-btn p-4 rounded-2xl border-2 border-mint-600 bg-mint-50 text-right space-y-1';
+                } else {
+                    btn.className = 'tone-btn p-4 rounded-2xl border border-slate-200 bg-white text-right space-y-1';
+                }
+            });
         }
 
         // ============================================================================
-        // WORKSPACE NAVIGATION & RENDERING
+        // NAVIGATION & WORKSPACE RENDERING
         // ============================================================================
         function switchView(viewName) {
             document.querySelectorAll('.view-section').forEach(sec => sec.classList.add('hidden'));
@@ -1451,171 +1251,171 @@
             if (target) target.classList.remove('hidden');
 
             document.querySelectorAll('.nav-btn').forEach(btn => {
-                const isActive = btn.dataset.nav === viewName;
-                if (btn.closest('aside')) {
-                    btn.className = isActive
-                        ? 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition bg-mint-50 text-mint-700'
-                        : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition text-slate-600 hover:bg-cream-100';
-                } else {
-                    btn.className = isActive
+                const nav = btn.getAttribute('data-nav');
+                const isMobile = btn.classList.contains('flex-col');
+                if (nav === viewName) {
+                    btn.className = isMobile
                         ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-mint-700 bg-mint-50 font-extrabold text-[10px]'
-                        : 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-slate-500 font-bold text-[10px]';
+                        : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition bg-mint-50 text-mint-700';
+                } else {
+                    btn.className = isMobile
+                        ? 'nav-btn flex flex-col items-center justify-center py-2 rounded-2xl text-slate-500 font-bold text-[10px]'
+                        : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-2xl font-extrabold text-sm transition text-slate-600 hover:bg-cream-100';
                 }
             });
 
-            if (viewName === 'profile') renderProfileView();
-            if (viewName === 'stats') {
-                renderWeeklyStats();
-                updateToneSelectionUI();
-            }
+            if (viewName === 'stats') renderWeeklyStats();
         }
 
         function renderWorkspace() {
             if (!currentUser) return;
-            const firstName = (currentUser.name || 'صديقي').split(' ')[0];
-            document.getElementById('headerGreeting').textContent = `أهلاً بك، ${firstName} 👋`;
+            const firstName = (currentUser.name || 'بك').split(' ')[0];
+            document.getElementById('headerGreeting').textContent = `أهلاً بك، ${firstName}`;
 
-            const chronicLabel = Array.isArray(currentUser.chronicDiseases) && currentUser.chronicDiseases.length > 0
-                ? currentUser.chronicDiseases.join(' • ')
-                : 'متابعة صحية نشطة';
-            document.getElementById('dashboardHealthChip').textContent = chronicLabel;
+            const chronicList = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : [];
+            document.getElementById('dashboardHealthChip').textContent = chronicList.length
+                ? `المتابعة: ${chronicList.join(' • ')}`
+                : 'متابعة صحية يومية';
 
             renderTodaySchedule();
             renderMedsCabinet();
             renderProfileView();
             renderWeeklyStats();
-            updateToneSelectionUI();
+            updateToneButtonsUI();
+            updateNextDoseHero(new Date());
         }
 
         function setDoseFilter(filter) {
             currentDoseFilter = filter;
             document.querySelectorAll('.filter-btn').forEach(btn => {
-                const active = btn.dataset.filter === filter;
-                btn.className = active
-                    ? 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white text-mint-700 shadow-sm'
-                    : 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-500';
+                if (btn.getAttribute('data-filter') === filter) {
+                    btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold bg-white text-mint-700 shadow-sm';
+                } else {
+                    btn.className = 'filter-btn px-3 py-1.5 rounded-xl text-xs font-extrabold text-slate-500';
+                }
             });
             renderTodaySchedule();
         }
 
         function renderTodaySchedule() {
-            const container = document.getElementById('todayDosesList');
-            if (!container) return;
-
+            const listEl = document.getElementById('todayDosesList');
             const todayKey = formatDateKey(new Date());
-            const dayLogs = doseLogs[todayKey] || {};
-            const allDoses = [];
+            const todayLogs = doseLogs[todayKey] || {};
 
+            let allDoses = [];
             meds.forEach(med => {
                 (med.times || []).forEach(time => {
-                    const doseId = `${med.id}_${time}`;
-                    const taken = Boolean(dayLogs[doseId]);
-                    allDoses.push({ med, time, doseId, taken });
+                    const doseKey = `${med.id}_${time}`;
+                    allDoses.push({
+                        med,
+                        time,
+                        doseKey,
+                        taken: Boolean(todayLogs[doseKey])
+                    });
                 });
             });
 
             allDoses.sort((a, b) => a.time.localeCompare(b.time));
 
-            const totalCount = allDoses.length;
+            const total = allDoses.length;
             const takenCount = allDoses.filter(d => d.taken).length;
-            const percent = totalCount > 0 ? Math.round((takenCount / totalCount) * 100) : 0;
+            const pct = total > 0 ? Math.round((takenCount / total) * 100) : 0;
 
             const circle = document.getElementById('dailyProgressCircle');
+            const circumference = 263.89;
             if (circle) {
-                const circumference = 263.89;
-                circle.style.strokeDashoffset = circumference - (percent / 100) * circumference;
+                circle.style.strokeDashoffset = circumference - (pct / 100) * circumference;
             }
-            document.getElementById('dailyProgressPercent').textContent = `${percent}%`;
-            document.getElementById('dailyProgressText').textContent = `${takenCount} من ${totalCount} جرعات`;
+            document.getElementById('dailyProgressPercent').textContent = `${pct}%`;
+            document.getElementById('dailyProgressText').textContent = `${takenCount} من ${total} جرعات`;
 
-            updateNextDoseHero(allDoses);
-
-            const filtered = allDoses.filter(d => {
-                if (currentDoseFilter === 'pending') return !d.taken;
-                if (currentDoseFilter === 'taken') return d.taken;
-                return true;
-            });
+            let filtered = allDoses;
+            if (currentDoseFilter === 'pending') filtered = allDoses.filter(d => !d.taken);
+            if (currentDoseFilter === 'taken') filtered = allDoses.filter(d => d.taken);
 
             if (filtered.length === 0) {
-                container.innerHTML = `
-                    <div class="text-center py-10 px-4 rounded-2xl bg-cream-50 border border-dashed border-slate-200 space-y-2">
-                        <i class="fa-solid fa-capsules text-3xl text-mint-500/60"></i>
-                        <p class="text-sm font-extrabold text-slate-700">${totalCount === 0 ? 'لم تقم بإضافة أي أدوية بعد' : 'لا توجد جرعات في هذا التصنيف'}</p>
-                        <p class="text-xs text-slate-500">اضغط على زر "إضافة دواء" بالأعلى لجدولة مواعيدك</p>
+                listEl.innerHTML = `
+                    <div class="text-center py-8 px-4 rounded-2xl bg-cream-50 border border-dashed border-slate-200 space-y-2">
+                        <i class="fa-solid fa-capsules text-2xl text-mint-500"></i>
+                        <p class="text-xs font-extrabold text-slate-600">
+                            ${total === 0 ? 'لم تقم بإضافة أي أدوية بعد. اضغط على "إضافة دواء" للبدء!' : 'لا توجد جرعات في هذا التصنيف حالياً.'}
+                        </p>
                     </div>
                 `;
                 return;
             }
 
-            container.innerHTML = filtered.map(item => `
-                <div class="p-4 rounded-2xl border transition flex items-center justify-between gap-3 ${item.taken ? 'bg-emerald-50/60 border-emerald-200/80' : 'bg-white border-slate-200/80 hover:border-mint-300'}">
+            listEl.innerHTML = filtered.map(item => `
+                <div class="p-4 rounded-2xl border ${item.taken ? 'bg-mint-50/50 border-mint-200' : 'bg-white border-slate-200/80'} flex items-center justify-between gap-3 transition">
                     <div class="flex items-center gap-3.5">
-                        <div class="w-12 h-12 rounded-2xl flex flex-col items-center justify-center font-display font-black text-xs shrink-0 ${item.taken ? 'bg-emerald-500 text-white' : 'bg-mint-50 text-mint-700 border border-mint-200'}">
-                            <span>${formatTime12Ar(item.time).split(' ')[0]}</span>
-                            <span class="text-[10px]">${formatTime12Ar(item.time).split(' ')[1] || ''}</span>
+                        <div class="px-3 py-2 rounded-xl ${item.taken ? 'bg-mint-600 text-white' : 'bg-cream-100 text-slate-800'} font-display font-black text-xs tabular-nums" dir="ltr">
+                            ${formatTime12Ar(item.time)}
                         </div>
                         <div>
-                            <h4 class="font-display font-black text-sm sm:text-base ${item.taken ? 'line-through text-slate-400' : 'text-slate-800'}">${item.med.name}</h4>
-                            <p class="text-xs font-semibold text-slate-500">${item.med.doseAmount} ${item.med.formType} • ${item.med.instructions}</p>
+                            <h4 class="font-display font-black text-sm sm:text-base ${item.taken ? 'line-through text-slate-400' : 'text-slate-800'}">
+                                ${item.med.name}
+                            </h4>
+                            <p class="text-[11px] font-bold text-slate-500">
+                                ${item.med.doseAmount} ${item.med.formType} • ${item.med.instructions}
+                            </p>
                         </div>
                     </div>
-                    <button type="button" onclick="toggleDoseRecord('${item.med.id}', '${item.time}')" class="px-4 py-2.5 rounded-xl font-extrabold text-xs transition flex items-center gap-1.5 shrink-0 ${item.taken ? 'bg-emerald-600 text-white shadow-sm' : 'bg-cream-100 hover:bg-mint-600 text-slate-700 hover:text-white'}">
-                        <i class="fa-solid ${item.taken ? 'fa-circle-check' : 'fa-check'}"></i>
+                    <button type="button" onclick="toggleDoseRecord('${item.med.id}', '${item.time}')" class="px-4 py-2 rounded-xl font-extrabold text-xs flex items-center gap-1.5 transition active:scale-95 ${item.taken ? 'bg-mint-100 text-mint-800' : 'bg-mint-600 hover:bg-mint-700 text-white shadow-sm'}">
+                        <i class="fa-solid ${item.taken ? 'fa-check-double' : 'fa-check'}"></i>
                         <span>${item.taken ? 'تم التناول' : 'تأكيد'}</span>
                     </button>
                 </div>
             `).join('');
         }
 
-        function updateNextDoseHero(allDoses) {
-            const nameEl = document.getElementById('nextDoseMedName');
-            const detailsEl = document.getElementById('nextDoseDetails');
-            const timeEl = document.getElementById('nextDoseTimeBadge');
-            const confirmBtn = document.getElementById('confirmNextDoseBtn');
+        function updateNextDoseHero(now) {
+            const todayKey = formatDateKey(now);
+            const todayLogs = doseLogs[todayKey] || {};
+            const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-            const pending = allDoses.filter(d => !d.taken);
-            if (pending.length === 0) {
-                nextScheduledDose = null;
-                nameEl.textContent = allDoses.length > 0 ? 'أحسنت! اكتملت جرعات اليوم 🎉' : 'لا توجد جرعات مجدولة';
-                detailsEl.textContent = allDoses.length > 0 ? 'لقد تناولت جميع أدويتك المقررة لهذا اليوم' : 'أضف أدويتك ليبدأ التنبيه في مواعيدها';
+            let upcoming = [];
+            meds.forEach(med => {
+                (med.times || []).forEach(t => {
+                    const doseKey = `${med.id}_${t}`;
+                    if (todayLogs[doseKey]) return;
+                    const [h, m] = t.split(':').map(Number);
+                    const doseMins = h * 60 + m;
+                    upcoming.push({ med, time: t, diff: doseMins - nowMinutes });
+                });
+            });
+
+            upcoming.sort((a, b) => a.diff - b.diff);
+            const next = upcoming[0] || null;
+            nextScheduledDose = next;
+
+            const nameEl = document.getElementById('nextDoseMedName');
+            const detEl = document.getElementById('nextDoseDetails');
+            const timeEl = document.getElementById('nextDoseTimeBadge');
+            const countEl = document.getElementById('nextDoseCountdown');
+            const btnEl = document.getElementById('confirmNextDoseBtn');
+
+            if (!next) {
+                nameEl.textContent = meds.length ? 'أتممت جميع جرعات اليوم 🎉' : 'لا توجد جرعات مجدولة';
+                detEl.textContent = meds.length ? 'عمل رائع! التزامك يحافظ على صحتك' : 'أضف أدويتك ليبدأ التنبيه في مواعيدها';
                 timeEl.textContent = '--:--';
-                document.getElementById('nextDoseCountdown').textContent = allDoses.length > 0 ? 'التزام 100% اليوم' : 'في انتظار إضافة الأدوية';
-                confirmBtn.classList.add('hidden');
+                countEl.textContent = meds.length ? 'لا توجد جرعات متبقية لليوم' : 'في انتظار إضافة الأدوية';
+                btnEl.classList.add('hidden');
                 return;
             }
 
-            const now = new Date();
-            const nowMins = now.getHours() * 60 + now.getMinutes();
-            let chosen = pending.find(d => {
-                const [h, m] = d.time.split(':').map(Number);
-                return (h * 60 + m) >= nowMins;
-            }) || pending[0];
+            nameEl.textContent = next.med.name;
+            detEl.textContent = `${next.med.doseAmount} ${next.med.formType} • ${next.med.instructions}`;
+            timeEl.textContent = formatTime12Ar(next.time);
+            btnEl.classList.remove('hidden');
 
-            nextScheduledDose = chosen;
-            nameEl.textContent = chosen.med.name;
-            detailsEl.textContent = `${chosen.med.doseAmount} ${chosen.med.formType} • ${chosen.med.instructions}`;
-            timeEl.textContent = formatTime12Ar(chosen.time);
-            confirmBtn.classList.remove('hidden');
-            updateNextDoseCountdown(now);
-        }
-
-        function updateNextDoseCountdown(now) {
-            const countdownEl = document.getElementById('nextDoseCountdown');
-            if (!countdownEl || !nextScheduledDose) return;
-
-            const [h, m] = nextScheduledDose.time.split(':').map(Number);
-            const target = new Date(now);
-            target.setHours(h, m, 0, 0);
-            const diffMins = Math.round((target - now) / 60000);
-
-            if (diffMins > 0) {
-                const hrs = Math.floor(diffMins / 60);
-                const mins = diffMins % 60;
-                countdownEl.textContent = hrs > 0 ? `متبقي ${hrs} ساعة و ${mins} دقيقة` : `متبقي ${mins} دقيقة على الموعد`;
-            } else if (diffMins === 0) {
-                countdownEl.textContent = 'حان موعد الجرعة الآن!';
+            if (next.diff > 0) {
+                const hrs = Math.floor(next.diff / 60);
+                const mins = next.diff % 60;
+                countEl.textContent = hrs > 0 ? `متبقي ${hrs} ساعة و ${mins} دقيقة` : `متبقي ${mins} دقيقة`;
+            } else if (next.diff === 0) {
+                countEl.textContent = 'حان موعد الجرعة الآن!';
             } else {
-                countdownEl.textContent = `متأخرة منذ ${Math.abs(diffMins)} دقيقة`;
+                countEl.textContent = `متأخرة بـ ${Math.abs(next.diff)} دقيقة`;
             }
         }
 
@@ -1624,33 +1424,33 @@
             await toggleDoseRecord(nextScheduledDose.med.id, nextScheduledDose.time, true);
         }
 
-        async function toggleDoseRecord(medId, timeStr, forceTrue = null) {
+        async function toggleDoseRecord(medId, timeStr, forceTrue = false) {
             const todayKey = formatDateKey(new Date());
             if (!doseLogs[todayKey]) doseLogs[todayKey] = {};
-            const doseId = `${medId}_${timeStr}`;
-            const currentVal = Boolean(doseLogs[todayKey][doseId]);
-            const nextVal = forceTrue !== null ? forceTrue : !currentVal;
+            const doseKey = `${medId}_${timeStr}`;
+            const currentlyTaken = Boolean(doseLogs[todayKey][doseKey]);
+            const nextState = forceTrue ? true : !currentlyTaken;
 
-            const medObj = meds.find(m => m.id === medId);
-            if (nextVal) {
-                doseLogs[todayKey][doseId] = new Date().toISOString();
-                if (medObj && typeof medObj.remainingUnits === 'number') {
-                    medObj.remainingUnits = Math.max(0, medObj.remainingUnits - (medObj.doseAmount || 1));
+            const med = meds.find(m => m.id === medId);
+            if (nextState) {
+                doseLogs[todayKey][doseKey] = new Date().toISOString();
+                if (med && typeof med.remainingUnits === 'number') {
+                    med.remainingUnits = Math.max(0, Number((med.remainingUnits - (med.doseAmount || 1)).toFixed(2)));
                 }
                 showToast('تم تسجيل تناول الجرعة بنجاح ✅', 'success');
             } else {
-                delete doseLogs[todayKey][doseId];
-                if (medObj && typeof medObj.remainingUnits === 'number') {
-                    medObj.remainingUnits += (medObj.doseAmount || 1);
+                delete doseLogs[todayKey][doseKey];
+                if (med && typeof med.remainingUnits === 'number') {
+                    med.remainingUnits = Number((med.remainingUnits + (med.doseAmount || 1)).toFixed(2));
                 }
             }
 
             renderWorkspace();
-            await saveAllData();
+            await saveUserMedData();
         }
 
         // ============================================================================
-        // MEDICATIONS CABINET & MODAL CONTROLS
+        // MEDICATIONS CABINET & MODAL MANAGEMENT
         // ============================================================================
         function renderMedsCabinet() {
             const grid = document.getElementById('medsCabinetGrid');
@@ -1658,53 +1458,50 @@
 
             if (meds.length === 0) {
                 grid.innerHTML = `
-                    <div class="md:col-span-2 soft-card rounded-3xl p-10 text-center space-y-3">
-                        <div class="w-16 h-16 mx-auto rounded-3xl bg-mint-50 text-mint-600 flex items-center justify-center text-2xl">
-                            <i class="fa-solid fa-prescription-bottle-medical"></i>
+                    <div class="col-span-full soft-card rounded-3xl p-8 text-center space-y-3">
+                        <div class="w-14 h-14 mx-auto rounded-2xl bg-mint-50 text-mint-600 flex items-center justify-center text-2xl">
+                            <i class="fa-solid fa-pills"></i>
                         </div>
                         <h4 class="font-display font-black text-base text-slate-800">خزانة الأدوية فارغة</h4>
-                        <p class="text-xs text-slate-500">أضف أدويتك لحساب المخزون التلقائي وتلقي تنبيهات إعادة الشراء</p>
+                        <p class="text-xs font-semibold text-slate-500">أضف أدويتك لمتابعة مواعيدها والمخزون المتبقي لديك.</p>
                     </div>
                 `;
                 return;
             }
 
             grid.innerHTML = meds.map(med => {
-                const total = med.totalUnits || 20;
-                const rem = typeof med.remainingUnits === 'number' ? med.remainingUnits : total;
-                const pct = Math.min(100, Math.max(0, Math.round((rem / total) * 100)));
-                const lowStock = pct <= 25;
+                const dailyUsage = (med.times?.length || 1) * (med.doseAmount || 1);
+                const daysLeft = dailyUsage > 0 ? Math.floor((med.remainingUnits || 0) / dailyUsage) : 0;
+                const isLow = daysLeft <= 3;
 
                 return `
                     <div class="soft-card rounded-3xl p-5 space-y-4 flex flex-col justify-between">
-                        <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <span class="px-2.5 py-0.5 rounded-lg bg-mint-50 text-mint-700 text-[11px] font-extrabold">${med.formType} • ${med.instructions}</span>
-                                <h4 class="font-display font-black text-lg text-slate-800 mt-1.5">${med.name}</h4>
-                                <p class="text-xs font-semibold text-slate-500">الجرعة: ${med.doseAmount} ${med.formType} (${(med.times || []).length} مرات يومياً)</p>
+                        <div class="space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="px-2.5 py-0.5 rounded-lg bg-mint-50 text-mint-700 text-[10px] font-extrabold">${med.formType}</span>
+                                    <h4 class="font-display font-black text-lg text-slate-800 mt-1">${med.name}</h4>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button type="button" onclick="openMedModal('${med.id}')" class="w-8 h-8 rounded-xl bg-cream-100 hover:bg-mint-50 text-slate-600 hover:text-mint-700 flex items-center justify-center text-xs">
+                                        <i class="fa-solid fa-pen"></i>
+                                    </button>
+                                    <button type="button" onclick="deleteMed('${med.id}')" class="w-8 h-8 rounded-xl bg-cream-100 hover:bg-rose-50 text-slate-600 hover:text-rose-600 flex items-center justify-center text-xs">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" onclick="openMedModal('${med.id}')" title="تعديل" class="w-8 h-8 rounded-xl bg-cream-100 hover:bg-mint-100 text-slate-600 hover:text-mint-700 flex items-center justify-center text-xs transition">
-                                    <i class="fa-solid fa-pen"></i>
-                                </button>
-                                <button type="button" onclick="removeMedication('${med.id}')" title="حذف" class="w-8 h-8 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 flex items-center justify-center text-xs transition">
-                                    <i class="fa-solid fa-trash"></i>
-                                </button>
+                            <p class="text-xs font-bold text-slate-500">الجرعة: ${med.doseAmount} ${med.formType} • ${med.instructions}</p>
+                            <div class="flex flex-wrap gap-1.5 pt-1">
+                                ${(med.times || []).map(t => `<span class="px-2.5 py-1 rounded-xl bg-cream-100 text-slate-700 font-display font-bold text-[11px]" dir="ltr">${formatTime12Ar(t)}</span>`).join('')}
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap gap-1.5">
-                            ${(med.times || []).map(t => `<span class="px-2.5 py-1 rounded-xl bg-cream-100 text-slate-700 font-bold text-xs tabular-nums">${formatTime12Ar(t)}</span>`).join('')}
-                        </div>
-
-                        <div class="space-y-1.5 pt-2 border-t border-slate-100">
-                            <div class="flex items-center justify-between text-xs font-extrabold">
-                                <span class="${lowStock ? 'text-coral-600' : 'text-slate-600'}">المخزون المتبقي: ${rem} من ${total}</span>
-                                <button type="button" onclick="restockMedication('${med.id}')" class="text-mint-700 hover:underline">+ تجديد العلبة</button>
-                            </div>
-                            <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                                <div class="h-full rounded-full transition-all ${lowStock ? 'bg-coral-500' : 'bg-mint-500'}" style="width: ${pct}%"></div>
-                            </div>
+                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span class="font-bold text-slate-500">المخزون المتبقي: <strong class="text-slate-800">${med.remainingUnits ?? 0}</strong></span>
+                            <span class="px-2.5 py-1 rounded-xl font-extrabold ${isLow ? 'bg-coral-50 text-coral-700' : 'bg-skysoft-50 text-skysoft-700'}">
+                                يكفي ~${daysLeft} يوم
+                            </span>
                         </div>
                     </div>
                 `;
@@ -1718,52 +1515,14 @@
             }
         }
 
-        function openMedModal(medId = null) {
-            const modal = document.getElementById('medModal');
-            const title = document.getElementById('medModalTitle');
-            const editIdInput = document.getElementById('editMedId');
-            const slotsContainer = document.getElementById('timeSlotsContainer');
-
-            slotsContainer.innerHTML = '';
-
-            if (medId) {
-                const med = meds.find(m => m.id === medId);
-                if (!med) return;
-                title.textContent = 'تعديل بيانات الدواء';
-                editIdInput.value = med.id;
-                document.getElementById('medName').value = med.name;
-                document.getElementById('medFormType').value = med.formType;
-                document.getElementById('medDoseAmount').value = med.doseAmount;
-                document.getElementById('medInstructions').value = med.instructions;
-                document.getElementById('medBoxesBought').value = med.boxesBought || 1;
-                document.getElementById('medUnitsPerBox').value = med.unitsPerBox || 20;
-                (med.times || ['09:00']).forEach(t => addTimeSlotInput(t));
-            } else {
-                title.textContent = 'إضافة دواء جديد';
-                editIdInput.value = '';
-                document.getElementById('medForm').reset();
-                document.getElementById('medDoseAmount').value = 1;
-                document.getElementById('medBoxesBought').value = 1;
-                document.getElementById('medUnitsPerBox').value = 20;
-                addTimeSlotInput('09:00');
-            }
-
-            updateStockDurationHint();
-            modal.classList.remove('hidden');
-        }
-
-        function closeMedModal() {
-            document.getElementById('medModal').classList.add('hidden');
-        }
-
         function addTimeSlotInput(defaultVal = '09:00') {
             const container = document.getElementById('timeSlotsContainer');
             const row = document.createElement('div');
             row.className = 'flex items-center gap-2';
             row.innerHTML = `
-                <input type="time" value="${defaultVal}" required class="med-time-input flex-1 px-3.5 py-2 rounded-xl bg-cream-50 border border-slate-200 text-sm font-black" dir="ltr">
+                <input type="time" value="${defaultVal}" required oninput="updateStockDurationHint()" class="med-time-input flex-1 px-3.5 py-2 rounded-xl bg-cream-50 border border-slate-200 text-sm font-bold" dir="ltr">
                 <button type="button" onclick="this.parentElement.remove(); updateStockDurationHint();" class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 flex items-center justify-center text-xs">
-                    <i class="fa-solid fa-trash"></i>
+                    <i class="fa-solid fa-trash-can"></i>
                 </button>
             `;
             container.appendChild(row);
@@ -1773,29 +1532,60 @@
         function applyQuickSchedule(timesPerDay) {
             const container = document.getElementById('timeSlotsContainer');
             container.innerHTML = '';
-            if (timesPerDay === 1) {
-                addTimeSlotInput('09:00');
-            } else if (timesPerDay === 2) {
-                addTimeSlotInput('09:00');
-                addTimeSlotInput('21:00');
-            } else if (timesPerDay === 3) {
-                addTimeSlotInput('08:00');
-                addTimeSlotInput('16:00');
-                addTimeSlotInput('00:00');
-            }
+            const presets = {
+                1: ['09:00'],
+                2: ['09:00', '21:00'],
+                3: ['08:00', '16:00', '00:00']
+            };
+            (presets[timesPerDay] || ['09:00']).forEach(t => addTimeSlotInput(t));
         }
 
         function updateStockDurationHint() {
             const boxes = parseInt(document.getElementById('medBoxesBought').value, 10) || 1;
             const perBox = parseInt(document.getElementById('medUnitsPerBox').value, 10) || 1;
-            const dose = parseFloat(document.getElementById('medDoseAmount').value) || 1;
+            const doseAmt = parseFloat(document.getElementById('medDoseAmount').value) || 1;
             const slotsCount = document.querySelectorAll('.med-time-input').length || 1;
-            const total = boxes * perBox;
-            const days = Math.floor(total / (dose * slotsCount));
-            const hint = document.getElementById('stockDurationHint');
-            if (hint) {
-                hint.textContent = `الإجمالي: ${total} وحدة • تكفي لمدة ${days} يوم تقريباً`;
+
+            const totalUnits = boxes * perBox;
+            const dailyConsume = doseAmt * slotsCount;
+            const days = dailyConsume > 0 ? Math.floor(totalUnits / dailyConsume) : 0;
+
+            const hintEl = document.getElementById('stockDurationHint');
+            if (hintEl) {
+                hintEl.textContent = `الإجمالي: ${totalUnits} وحدة • يكفي لمدة ${days} يوم تقريباً`;
             }
+        }
+
+        function openMedModal(medId = null) {
+            const modal = document.getElementById('medModal');
+            const form = document.getElementById('medForm');
+            const container = document.getElementById('timeSlotsContainer');
+            form.reset();
+            container.innerHTML = '';
+            document.getElementById('editMedId').value = medId || '';
+
+            if (medId) {
+                const med = meds.find(m => m.id === medId);
+                if (med) {
+                    document.getElementById('medModalTitle').textContent = 'تعديل بيانات الدواء';
+                    document.getElementById('medName').value = med.name;
+                    document.getElementById('medFormType').value = med.formType;
+                    document.getElementById('medDoseAmount').value = med.doseAmount;
+                    document.getElementById('medInstructions').value = med.instructions;
+                    document.getElementById('medBoxesBought').value = med.boxesBought || 1;
+                    document.getElementById('medUnitsPerBox').value = med.unitsPerBox || 20;
+                    (med.times || ['09:00']).forEach(t => addTimeSlotInput(t));
+                }
+            } else {
+                document.getElementById('medModalTitle').textContent = 'إضافة دواء جديد';
+                addTimeSlotInput('09:00');
+            }
+            updateStockDurationHint();
+            modal.classList.remove('hidden');
+        }
+
+        function closeMedModal() {
+            document.getElementById('medModal').classList.add('hidden');
         }
 
         async function handleSaveMed(e) {
@@ -1807,7 +1597,9 @@
             const instructions = document.getElementById('medInstructions').value;
             const boxesBought = parseInt(document.getElementById('medBoxesBought').value, 10) || 1;
             const unitsPerBox = parseInt(document.getElementById('medUnitsPerBox').value, 10) || 20;
-            const times = Array.from(document.querySelectorAll('.med-time-input')).map(inp => inp.value).filter(Boolean);
+            const times = Array.from(document.querySelectorAll('.med-time-input'))
+                .map(inp => inp.value)
+                .filter(Boolean);
 
             if (!name || times.length === 0) {
                 showToast('يرجى إدخال اسم الدواء وموعد واحد على الأقل', 'error');
@@ -1827,11 +1619,10 @@
                         instructions,
                         boxesBought,
                         unitsPerBox,
-                        totalUnits,
+                        remainingUnits: totalUnits,
                         times
                     };
                 }
-                showToast('تم تحديث بيانات الدواء ✅', 'success');
             } else {
                 meds.push({
                     id: 'med_' + Date.now(),
@@ -1841,62 +1632,51 @@
                     instructions,
                     boxesBought,
                     unitsPerBox,
-                    totalUnits,
                     remainingUnits: totalUnits,
-                    times,
-                    createdAt: new Date().toISOString()
+                    times
                 });
-                showToast('تمت إضافة الدواء وحفظه في السحابة ✅', 'success');
             }
 
             closeMedModal();
             renderWorkspace();
-            await saveAllData();
+            await saveUserMedData();
+            showToast('تم حفظ الدواء ومزامنته سحابياً 💊', 'success');
         }
 
-        async function removeMedication(medId) {
+        async function deleteMed(medId) {
             meds = meds.filter(m => m.id !== medId);
             renderWorkspace();
-            await saveAllData();
+            await saveUserMedData();
             showToast('تم حذف الدواء من القائمة', 'info');
         }
 
-        async function restockMedication(medId) {
-            const med = meds.find(m => m.id === medId);
-            if (!med) return;
-            const addUnits = med.unitsPerBox || 20;
-            med.remainingUnits = (med.remainingUnits || 0) + addUnits;
-            med.totalUnits = Math.max(med.totalUnits || 0, med.remainingUnits);
-            renderWorkspace();
-            await saveAllData();
-            showToast(`تمت إضافة علبة جديدة (+${addUnits}) لـ ${med.name} ✅`, 'success');
-        }
-
         // ============================================================================
-        // HEALTH PROFILE & WEEKLY STATS
+        // HEALTH PROFILE VIEW & EDITING
         // ============================================================================
         function renderProfileView() {
             if (!currentUser) return;
             document.getElementById('profileDisplayName').textContent = currentUser.name || '--';
             document.getElementById('profileDisplayAccount').textContent = currentUser.id || '--';
-            document.getElementById('profWeightVal').textContent = currentUser.weight ? `${currentUser.weight} كجم` : '--';
-            document.getElementById('profHeightVal').textContent = currentUser.height ? `${currentUser.height} سم` : '--';
 
-            if (currentUser.weight && currentUser.height) {
-                const hMeters = currentUser.height / 100;
-                const bmi = (currentUser.weight / (hMeters * hMeters)).toFixed(1);
+            const w = parseFloat(currentUser.weight) || 0;
+            const h = parseFloat(currentUser.height) || 0;
+            document.getElementById('profWeightVal').textContent = w ? `${w} كجم` : '--';
+            document.getElementById('profHeightVal').textContent = h ? `${h} سم` : '--';
+
+            if (w > 0 && h > 0) {
+                const bmi = (w / Math.pow(h / 100, 2)).toFixed(1);
                 document.getElementById('profBmiVal').textContent = bmi;
             } else {
                 document.getElementById('profBmiVal').textContent = '--';
             }
 
-            const blood = currentUser.blood || 'غير محدد';
+            const blood = currentUser.bloodType || 'غير محدد';
             const age = currentUser.age ? `${currentUser.age} سنة` : 'العمر غير محدد';
             document.getElementById('profBloodAgeVal').textContent = `${blood} • ${age}`;
 
-            const tagsContainer = document.getElementById('profChronicTags');
-            const chronic = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : ['لا يوجد'];
-            tagsContainer.innerHTML = chronic.map(c => `<span class="px-3 py-1 rounded-xl bg-mint-100 text-mint-800 text-xs font-extrabold">${c}</span>`).join('');
+            const chronicTags = document.getElementById('profChronicTags');
+            const list = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : ['لا يوجد'];
+            chronicTags.innerHTML = list.map(c => `<span class="px-3 py-1 rounded-xl bg-mint-100 text-mint-800 text-xs font-extrabold">${c}</span>`).join('');
 
             document.getElementById('profAllergiesVal').textContent = currentUser.allergies || 'لا توجد حساسية مسجلة';
         }
@@ -1904,20 +1684,23 @@
         function toggleProfileEditMode(forceState = null) {
             const readView = document.getElementById('profileReadOnlyView');
             const editForm = document.getElementById('profileEditForm');
-            const isCurrentlyHidden = editForm.classList.contains('hidden');
-            const shouldShowEdit = forceState !== null ? forceState : isCurrentlyHidden;
+            const isEditing = forceState !== null ? forceState : editForm.classList.contains('hidden');
 
-            if (shouldShowEdit) {
+            if (isEditing && currentUser) {
                 document.getElementById('editProfName').value = currentUser.name || '';
                 document.getElementById('editProfWeight').value = currentUser.weight || '';
                 document.getElementById('editProfHeight').value = currentUser.height || '';
                 document.getElementById('editProfAge').value = currentUser.age || '';
-                document.getElementById('editProfBlood').value = currentUser.blood || '';
+                document.getElementById('editProfBlood').value = currentUser.bloodType || '';
                 document.getElementById('editProfAllergies').value = currentUser.allergies || '';
 
-                const userChronic = currentUser.chronicDiseases || [];
-                document.querySelectorAll('.edit-chronic-chip').forEach(btn => {
-                    btn.classList.toggle('active', userChronic.includes(btn.dataset.val));
+                const activeDiseases = Array.isArray(currentUser.chronicDiseases) ? currentUser.chronicDiseases : [];
+                document.querySelectorAll('#editChronicContainer .edit-chronic-chip').forEach(btn => {
+                    if (activeDiseases.includes(btn.getAttribute('data-val'))) {
+                        btn.classList.add('active');
+                    } else {
+                        btn.classList.remove('active');
+                    }
                 });
 
                 readView.classList.add('hidden');
@@ -1929,14 +1712,14 @@
         }
 
         function toggleEditChronic(btn) {
-            const val = btn.dataset.val;
-            const allBtns = document.querySelectorAll('.edit-chronic-chip');
+            const val = btn.getAttribute('data-val');
+            const allBtns = document.querySelectorAll('#editChronicContainer .edit-chronic-chip');
             if (val === 'لا يوجد') {
                 allBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
             } else {
                 allBtns.forEach(b => {
-                    if (b.dataset.val === 'لا يوجد') b.classList.remove('active');
+                    if (b.getAttribute('data-val') === 'لا يوجد') b.classList.remove('active');
                 });
                 btn.classList.toggle('active');
             }
@@ -1944,28 +1727,35 @@
 
         async function handleSaveProfileEdit(e) {
             e.preventDefault();
-            const selected = Array.from(document.querySelectorAll('.edit-chronic-chip.active')).map(b => b.dataset.val);
+            if (!currentUser) return;
+
+            const selectedChronic = Array.from(document.querySelectorAll('#editChronicContainer .edit-chronic-chip.active'))
+                .map(b => b.getAttribute('data-val'));
+
             currentUser.name = document.getElementById('editProfName').value.trim();
             currentUser.weight = parseFloat(document.getElementById('editProfWeight').value);
             currentUser.height = parseFloat(document.getElementById('editProfHeight').value);
             currentUser.age = document.getElementById('editProfAge').value ? parseInt(document.getElementById('editProfAge').value, 10) : null;
-            currentUser.blood = document.getElementById('editProfBlood').value;
+            currentUser.bloodType = document.getElementById('editProfBlood').value;
             currentUser.allergies = document.getElementById('editProfAllergies').value.trim();
-            currentUser.chronicDiseases = selected.length > 0 ? selected : ['لا يوجد'];
+            currentUser.chronicDiseases = selectedChronic.length ? selectedChronic : ['لا يوجد'];
 
             toggleProfileEditMode(false);
             renderWorkspace();
-            await saveAllData();
-            showToast('تم حفظ تعديلات الملف الصحي في السحابة ✅', 'success');
+            await saveUserMedData();
+            showToast('تم تحديث بيانات ملفك الصحي بنجاح ✅', 'success');
         }
 
+        // ============================================================================
+        // WEEKLY ADHERENCE CHART
+        // ============================================================================
         function renderWeeklyStats() {
             const container = document.getElementById('weeklyChartBars');
             if (!container) return;
 
+            const totalDailyScheduled = meds.reduce((acc, m) => acc + (m.times?.length || 0), 0);
             const daysAr = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-            const totalDailyScheduled = meds.reduce((acc, m) => acc + (m.times ? m.times.length : 0), 0);
-            const barsHtml = [];
+            let html = '';
 
             for (let i = 6; i >= 0; i--) {
                 const d = new Date();
@@ -1974,37 +1764,22 @@
                 const takenCount = doseLogs[key] ? Object.keys(doseLogs[key]).length : 0;
                 const pct = totalDailyScheduled > 0 ? Math.min(100, Math.round((takenCount / totalDailyScheduled) * 100)) : 0;
 
-                barsHtml.push(`
+                html += `
                     <div class="flex flex-col items-center justify-end h-full gap-1.5 pb-2">
                         <span class="text-[10px] font-black text-slate-600 tabular-nums">${pct}%</span>
-                        <div class="w-full max-w-[28px] h-24 bg-slate-200/70 rounded-xl flex items-end overflow-hidden">
-                            <div class="w-full bg-gradient-to-t from-mint-600 to-teal-400 rounded-xl transition-all duration-500" style="height: ${Math.max(6, pct)}%"></div>
+                        <div class="w-full max-w-[28px] bg-slate-200/70 rounded-t-xl h-28 flex items-end overflow-hidden">
+                            <div class="w-full bg-gradient-to-t from-mint-600 to-teal-400 rounded-t-xl transition-all duration-500" style="height: ${Math.max(8, pct)}%"></div>
                         </div>
                         <span class="text-[10px] font-bold text-slate-500">${daysAr[d.getDay()]}</span>
                     </div>
-                `);
+                `;
             }
-
-            container.innerHTML = barsHtml.join('');
+            container.innerHTML = html;
         }
 
-        async function saveAlarmTonePreference(tone) {
-            alarmTonePref = tone;
-            updateToneSelectionUI();
-            playAlarmChime(tone);
-            await saveAllData();
-            showToast('تم حفظ نغمة المنبه المفضلة', 'success');
-        }
-
-        function updateToneSelectionUI() {
-            document.querySelectorAll('.tone-btn').forEach(btn => {
-                const active = btn.dataset.tone === alarmTonePref;
-                btn.className = active
-                    ? 'tone-btn p-4 rounded-2xl border-2 border-mint-600 bg-mint-50 text-right space-y-1'
-                    : 'tone-btn p-4 rounded-2xl border border-slate-200 bg-white text-right space-y-1';
-            });
-        }
-
+        // ============================================================================
+        // FULL CLOUD BACKUP JSON EXPORT (FOR ADMIN VAULT)
+        // ============================================================================
         function exportFullCloudBackupJSON() {
             const payload = {
                 project: 'Nabdh - Y Creation',
@@ -2025,41 +1800,192 @@
         }
 
         // ============================================================================
+        // HIDDEN ADMIN DASHBOARD (Y CREATION VAULT - IN-MEMORY ONLY)
+        // ============================================================================
+        function setupSecretAdminTrigger() {
+            window.addEventListener('keydown', (e) => {
+                if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'Y' || e.key === 'y')) {
+                    e.preventDefault();
+                    promptAdminVaultAccess();
+                }
+            });
+
+            const checkHashVault = () => {
+                if (window.location.hash === '#yc-vault') {
+                    history.replaceState(null, '', window.location.pathname + window.location.search);
+                    promptAdminVaultAccess();
+                }
+            };
+            window.addEventListener('hashchange', checkHashVault);
+            checkHashVault();
+        }
+
+        function promptAdminVaultAccess() {
+            if (document.getElementById('ycVaultPromptOverlay')) return;
+            const overlay = document.createElement('div');
+            overlay.id = 'ycVaultPromptOverlay';
+            overlay.className = 'fixed inset-0 z-[9999] bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4';
+            overlay.innerHTML = `
+                <div class="bg-slate-900 border border-slate-700/80 w-full max-w-xs rounded-3xl p-6 text-center space-y-4 shadow-2xl">
+                    <div class="w-12 h-12 mx-auto rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center font-display font-black text-xl shadow-lg">Y</div>
+                    <div>
+                        <h4 class="font-display font-black text-base text-white">Y Creation Vault</h4>
+                        <p class="text-[11px] text-slate-400 mt-0.5">أدخل مفتاح الوصول الإداري</p>
+                    </div>
+                    <input type="password" id="ycVaultPassInput" placeholder="••••" class="w-full px-4 py-2.5 rounded-2xl bg-slate-800 border border-slate-700 text-white text-center font-black tracking-widest outline-none focus:border-mint-500" dir="ltr">
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" id="ycVaultCancelBtn" class="py-2.5 rounded-xl bg-slate-800 text-slate-400 font-bold text-xs">إغلاق</button>
+                        <button type="button" id="ycVaultVerifyBtn" class="py-2.5 rounded-xl bg-mint-600 text-white font-extrabold text-xs">دخول</button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(overlay);
+            const inp = document.getElementById('ycVaultPassInput');
+            inp.focus();
+
+            const closePrompt = () => overlay.remove();
+            const verifyPass = () => {
+                const val = inp.value;
+                closePrompt();
+                if (val === '2026') {
+                    openAdminDashboard();
+                }
+            };
+
+            document.getElementById('ycVaultCancelBtn').onclick = closePrompt;
+            document.getElementById('ycVaultVerifyBtn').onclick = verifyPass;
+            inp.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') verifyPass();
+                if (ev.key === 'Escape') closePrompt();
+            });
+        }
+
+        async function openAdminDashboard() {
+            closeAdminDashboard();
+            try {
+                const snap = await getDocs(getPublicAccountsCollectionRef());
+                adminCachedAccounts = snap.docs.map(d => d.data());
+            } catch (err) {
+                showToast('تعذر جلب البيانات من Firestore: ' + err.message, 'error');
+                return;
+            }
+
+            const totalUsers = adminCachedAccounts.length;
+            const totalMeds = adminCachedAccounts.reduce((sum, u) => sum + (Array.isArray(u.meds) ? u.meds.length : 0), 0);
+            const totalDosesLogged = adminCachedAccounts.reduce((sum, u) => {
+                const logs = u.doseLogs || {};
+                return sum + Object.values(logs).reduce((s, dayObj) => s + Object.keys(dayObj || {}).length, 0);
+            }, 0);
+
+            const modal = document.createElement('div');
+            modal.id = 'ycAdminDashboardOverlay';
+            modal.className = 'fixed inset-0 z-[9999] bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-slate-900 border border-slate-700/80 text-slate-100 w-full max-w-4xl rounded-[2rem] p-6 shadow-2xl max-h-[90vh] flex flex-col space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-mint-500 to-teal-600 text-white flex items-center justify-center font-display font-black text-xl">Y</div>
+                            <div>
+                                <h3 class="font-display font-black text-lg text-white">مركز قيادة Y Creation • نَبْض</h3>
+                                <p class="text-xs text-slate-400">إحصائيات المستخدمين الحية من Firestore (nabdh-a143d)</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="exportFullCloudBackupJSON()" class="px-4 py-2 rounded-xl bg-mint-600 hover:bg-mint-500 text-white font-extrabold text-xs flex items-center gap-1.5">
+                                <i class="fa-solid fa-download"></i>
+                                <span>تصدير JSON</span>
+                            </button>
+                            <button type="button" onclick="closeAdminDashboard()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                                <i class="fa-solid fa-xmark"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/60">
+                            <span class="text-[11px] text-slate-400 font-bold block">إجمالي المستخدمين</span>
+                            <span class="font-display text-2xl font-black text-mint-400 mt-1 block">${totalUsers}</span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/60">
+                            <span class="text-[11px] text-slate-400 font-bold block">إجمالي الأدوية المسجلة</span>
+                            <span class="font-display text-2xl font-black text-skysoft-400 mt-1 block">${totalMeds}</span>
+                        </div>
+                        <div class="p-4 rounded-2xl bg-slate-800/80 border border-slate-700/60">
+                            <span class="text-[11px] text-slate-400 font-bold block">الجرعات المؤكدة</span>
+                            <span class="font-display text-2xl font-black text-coral-400 mt-1 block">${totalDosesLogged}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex-1 overflow-y-auto space-y-2.5 pr-1">
+                        ${totalUsers === 0 ? '<p class="text-center text-sm text-slate-400 py-8">لا يوجد مستخدمون مسجلون في قاعدة البيانات حتى الآن</p>' : adminCachedAccounts.map((u, i) => `
+                            <div class="p-4 rounded-2xl bg-slate-800/60 border border-slate-700/60 flex flex-wrap items-center justify-between gap-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-lg bg-mint-500/20 text-mint-300 text-[10px] font-black">#${i + 1}</span>
+                                        <h4 class="font-display font-black text-sm text-white">${u.name || 'بدون اسم'}</h4>
+                                        <span class="text-xs text-slate-400" dir="ltr">(${u.id || '--'})</span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 mt-1">
+                                        الوزن: ${u.weight || '--'} كجم • الطول: ${u.height || '--'} سم • الأمراض: ${(u.chronicDiseases || []).join('، ')}
+                                    </p>
+                                </div>
+                                <div class="text-left">
+                                    <span class="px-3 py-1 rounded-xl bg-slate-700 text-xs font-extrabold text-mint-300">
+                                        ${Array.isArray(u.meds) ? u.meds.length : 0} أدوية
+                                    </span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        function closeAdminDashboard() {
+            const existing = document.getElementById('ycAdminDashboardOverlay');
+            if (existing) existing.remove();
+        }
+
+        // ============================================================================
         // TOAST HELPER
         // ============================================================================
         function showToast(message, type = 'info') {
             const container = document.getElementById('toastContainer');
             if (!container) return;
+
             const colors = {
-                success: 'bg-emerald-600 text-white border-emerald-500',
-                error: 'bg-rose-600 text-white border-rose-500',
-                warning: 'bg-amber-500 text-white border-amber-400',
-                info: 'bg-slate-800 text-white border-slate-700'
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                info: 'bg-slate-800 text-white'
             };
+
             const toast = document.createElement('div');
-            toast.className = `px-4 py-3 rounded-2xl shadow-xl border text-xs font-extrabold text-center transition-all duration-300 ${colors[type] || colors.info}`;
+            toast.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-xl text-xs font-extrabold text-center transition-all duration-300 opacity-0 translate-y-[-8px]`;
             toast.textContent = message;
             container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('opacity-0', 'translate-y-[-8px]');
+            });
+
             setTimeout(() => {
-                toast.style.opacity = '0';
-                toast.style.transform = 'translateY(-8px)';
+                toast.classList.add('opacity-0');
                 setTimeout(() => toast.remove(), 300);
             }, 3200);
         }
 
         // ============================================================================
-        // EXPOSE FUNCTIONS TO GLOBAL WINDOW FOR INLINE EVENT HANDLERS
+        // EXPOSE FUNCTIONS TO GLOBAL WINDOW FOR INLINE HANDLERS
         // ============================================================================
         window.switchAuthTab = switchAuthTab;
         window.toggleSignupChronic = toggleSignupChronic;
-        window.handleSignup = handleSignup;
         window.handleLogin = handleLogin;
+        window.handleSignup = handleSignup;
         window.logoutUser = logoutUser;
         window.switchView = switchView;
-        window.grantAllDevicePermissions = grantAllDevicePermissions;
-        window.closePermissionsWizard = closePermissionsWizard;
-        window.confirmNextDoseNow = confirmNextDoseNow;
         window.setDoseFilter = setDoseFilter;
+        window.confirmNextDoseNow = confirmNextDoseNow;
         window.toggleDoseRecord = toggleDoseRecord;
         window.openMedModal = openMedModal;
         window.closeMedModal = closeMedModal;
@@ -2067,17 +1993,28 @@
         window.applyQuickSchedule = applyQuickSchedule;
         window.updateStockDurationHint = updateStockDurationHint;
         window.handleSaveMed = handleSaveMed;
-        window.removeMedication = removeMedication;
-        window.restockMedication = restockMedication;
+        window.deleteMed = deleteMed;
         window.toggleProfileEditMode = toggleProfileEditMode;
         window.toggleEditChronic = toggleEditChronic;
         window.handleSaveProfileEdit = handleSaveProfileEdit;
         window.saveAlarmTonePreference = saveAlarmTonePreference;
-        window.confirmActiveAlarmDose = confirmActiveAlarmDose;
+        window.grantAllDevicePermissions = grantAllDevicePermissions;
+        window.closePermissionsWizard = closePermissionsWizard;
         window.snoozeActiveAlarm = snoozeActiveAlarm;
+        window.confirmActiveAlarmDose = confirmActiveAlarmDose;
         window.openAdminDashboard = openAdminDashboard;
         window.closeAdminDashboard = closeAdminDashboard;
         window.exportFullCloudBackupJSON = exportFullCloudBackupJSON;
+
+        // ============================================================================
+        // BOOTSTRAP APPLICATION
+        // ============================================================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initModalControls();
+            startRealtimeDeviceClock();
+            setupSecretAdminTrigger();
+            restoreActiveSession();
+        });
     </script>
 </body>
 </html>
